@@ -16,6 +16,10 @@ data:
   # local: 本地存储（默认）, s3: S3/OSS 对象存储
   skillhub-storage-provider: local
 
+  # 技能发布配置：单个 skill 包最大文件数
+  publish-max-file-count: "1000"
+  publish-allowed-file-extensions: .md,.txt,.json,.yaml,.yml,.html,.css,.csv,.pdf,.toml,.xml,.xsd,.xsl,.dtd,.ini,.cfg,.env,.js,.cjs,.mjs,.ts,.py,.sh,.rb,.go,.rs,.java,.kt,.lua,.sql,.r,.bat,.ps1,.zsh,.bash,.png,.jpg,.jpeg,.svg,.gif,.webp,.ico,.doc,.xls,.ppt,.docx,.xlsx,.pptx,.gitignore,.vue,.gitkeep
+
   # 技能扫描器配置
   skill-scanner-enabled: "true"
   skill-scanner-url: http://skillhub-scanner:8000
@@ -31,6 +35,23 @@ data:
   # Session 配置
   # HTTP 环境设为 false，HTTPS 环境设为 true
   session-cookie-secure: "false"
+
+  # 登录方式配置
+  auth-methods-password-enabled: "true"
+  auth-methods-password-admin-entry-only: "true"
+  auth-methods-registration-enabled: "false"
+  auth-methods-oauth-enabled-providers: keycloak
+  auth-methods-primary-method: keycloak
+  access-policy-mode: PROVIDER_ALLOWLIST
+  access-policy-allowed-providers: keycloak
+
+  # Keycloak OIDC 配置
+  keycloak-provider: keycloak
+  keycloak-authorization-grant-type: authorization_code
+  keycloak-redirect-uri: https://skillhub.example.com/login/oauth2/code/keycloak
+  keycloak-scope: openid,profile,email
+  keycloak-client-name: Keycloak
+  keycloak-issuer-uri: https://keycloak.example.com/realms/skillhub
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

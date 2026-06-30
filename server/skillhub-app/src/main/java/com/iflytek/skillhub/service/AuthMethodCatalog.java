@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.service;
 
 import com.iflytek.skillhub.auth.bootstrap.PassiveSessionAuthenticator;
+import com.iflytek.skillhub.auth.config.AuthMethodProperties;
 import com.iflytek.skillhub.auth.direct.DirectAuthProvider;
 import com.iflytek.skillhub.auth.oauth.OAuthLoginRedirectSupport;
 import com.iflytek.skillhub.config.AuthSessionBootstrapProperties;
@@ -23,17 +24,20 @@ import org.springframework.stereotype.Service;
 public class AuthMethodCatalog {
 
     private final OAuth2ClientProperties oAuth2ClientProperties;
+    private final AuthMethodProperties authMethodProperties;
     private final DirectAuthProperties directAuthProperties;
     private final AuthSessionBootstrapProperties sessionBootstrapProperties;
     private final List<DirectAuthProvider> directAuthProviders;
     private final List<PassiveSessionAuthenticator> passiveSessionAuthenticators;
 
     public AuthMethodCatalog(OAuth2ClientProperties oAuth2ClientProperties,
+                             AuthMethodProperties authMethodProperties,
                              DirectAuthProperties directAuthProperties,
                              AuthSessionBootstrapProperties sessionBootstrapProperties,
                              List<DirectAuthProvider> directAuthProviders,
                              List<PassiveSessionAuthenticator> passiveSessionAuthenticators) {
         this.oAuth2ClientProperties = oAuth2ClientProperties;
+        this.authMethodProperties = authMethodProperties;
         this.directAuthProperties = directAuthProperties;
         this.sessionBootstrapProperties = sessionBootstrapProperties;
         this.directAuthProviders = directAuthProviders;
@@ -43,6 +47,7 @@ public class AuthMethodCatalog {
     public List<AuthProviderResponse> listOAuthProviders(String returnTo) {
         String sanitizedReturnTo = OAuthLoginRedirectSupport.sanitizeReturnTo(returnTo);
         return new ArrayList<>(oAuth2ClientProperties.getRegistration().entrySet().stream()
+            .filter(entry -> authMethodProperties.isOAuthProviderEnabled(entry.getKey()))
             .sorted(Comparator.comparing(entry -> entry.getKey()))
             .map(entry -> new AuthProviderResponse(
                 entry.getKey(),
@@ -55,28 +60,47 @@ public class AuthMethodCatalog {
     }
 
     public List<AuthMethodResponse> listMethods(String returnTo) {
+        return listMethods(returnTo, false);
+    }
+
+    public List<AuthMethodResponse> listMethods(String returnTo, boolean adminEntry) {
         String sanitizedReturnTo = OAuthLoginRedirectSupport.sanitizeReturnTo(returnTo);
         List<AuthMethodResponse> methods = new ArrayList<>();
 
-        methods.add(new AuthMethodResponse(
-            "local-password",
-            "PASSWORD",
-            "local",
-            "Local Account",
-            "/api/v1/auth/local/login"
-        ));
+        if (authMethodProperties.isPasswordEnabled()
+                && (!authMethodProperties.isPasswordAdminEntryOnly() || adminEntry)) {
+            methods.add(new AuthMethodResponse(
+                "local-password",
+                "PASSWORD",
+                "local",
+                "Local Account",
+                "/api/v1/auth/local/login",
+                "password",
+                "lock",
+                authMethodProperties.isPrimary("password", "local", "password"),
+                authMethodProperties.isRegistrationEnabled()
+            ));
+        }
 
         oAuth2ClientProperties.getRegistration().entrySet().stream()
+            .filter(entry -> authMethodProperties.isOAuthProviderEnabled(entry.getKey()))
             .sorted(Comparator.comparing(entry -> entry.getKey()))
-            .forEach(entry -> methods.add(new AuthMethodResponse(
-                "oauth-" + entry.getKey(),
-                "OAUTH_REDIRECT",
-                entry.getKey(),
-                entry.getValue().getClientName() != null && !entry.getValue().getClientName().isBlank()
-                    ? entry.getValue().getClientName()
-                    : entry.getKey(),
-                buildAuthorizationUrl(entry.getKey(), sanitizedReturnTo)
-            )));
+            .forEach(entry -> {
+                String protocol = authMethodProperties.protocolFor(entry.getKey());
+                methods.add(new AuthMethodResponse(
+                    "oauth-" + entry.getKey(),
+                    "OAUTH_REDIRECT",
+                    entry.getKey(),
+                    entry.getValue().getClientName() != null && !entry.getValue().getClientName().isBlank()
+                        ? entry.getValue().getClientName()
+                        : entry.getKey(),
+                    buildAuthorizationUrl(entry.getKey(), sanitizedReturnTo),
+                    protocol,
+                    authMethodProperties.iconFor(entry.getKey()),
+                    authMethodProperties.isPrimary("oauth", entry.getKey(), protocol),
+                    true
+                ));
+            });
 
         if (directAuthProperties.isEnabled()) {
             directAuthProviders.stream()
@@ -86,7 +110,11 @@ public class AuthMethodCatalog {
                     "DIRECT_PASSWORD",
                     provider.providerCode(),
                     provider.displayName(),
-                    "/api/v1/auth/direct/login"
+                    "/api/v1/auth/direct/login",
+                    "password",
+                    "lock",
+                    authMethodProperties.isPrimary("direct", provider.providerCode(), "password"),
+                    false
                 )));
         }
 
@@ -98,7 +126,11 @@ public class AuthMethodCatalog {
                     "SESSION_BOOTSTRAP",
                     provider.providerCode(),
                     provider.displayName(),
-                    "/api/v1/auth/session/bootstrap"
+                    "/api/v1/auth/session/bootstrap",
+                    "session",
+                    "shield",
+                    authMethodProperties.isPrimary("session", provider.providerCode(), "session"),
+                    false
                 )));
         }
 

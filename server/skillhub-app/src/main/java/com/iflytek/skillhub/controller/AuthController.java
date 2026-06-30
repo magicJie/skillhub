@@ -130,8 +130,9 @@ public class AuthController extends BaseApiController {
      */
     @GetMapping("/methods")
     public ApiResponse<List<AuthMethodResponse>> methods(
-            @RequestParam(name = "returnTo", required = false) String returnTo) {
-        return ok("response.success.read", authMethodCatalog.listMethods(returnTo));
+            @RequestParam(name = "returnTo", required = false) String returnTo,
+            @RequestParam(name = "admin", defaultValue = "false") boolean adminEntry) {
+        return ok("response.success.read", authMethodCatalog.listMethods(returnTo, adminEntry));
     }
 
     /**

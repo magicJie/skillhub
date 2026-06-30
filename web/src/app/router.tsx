@@ -167,9 +167,10 @@ const skillsRoute = createRoute({
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'login',
-  validateSearch: (search: Record<string, unknown>): { returnTo: string; reason?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { returnTo: string; reason?: string; admin?: boolean } => ({
     returnTo: typeof search.returnTo === 'string' ? search.returnTo : '',
     reason: typeof search.reason === 'string' ? search.reason : undefined,
+    admin: search.admin === true || search.admin === 'true' || search.admin === '',
   }),
   component: LoginPage,
 })

@@ -35,7 +35,16 @@ vi.mock('@/features/auth/session-bootstrap-entry', () => ({
 }))
 
 vi.mock('@/features/auth/use-auth-methods', () => ({
-  useAuthMethods: () => ({ data: [] }),
+  useAuthMethods: () => ({
+    data: [{
+      id: 'local-password',
+      methodType: 'PASSWORD',
+      provider: 'local',
+      displayName: 'Local Account',
+      actionUrl: '/api/v1/auth/local/login',
+      registrationEnabled: true,
+    }],
+  }),
 }))
 
 vi.mock('@/features/auth/use-password-login', () => ({

@@ -16,11 +16,13 @@ spec:
     spec:
       containers:
         - name: web
-          image: ghcr.io/iflytek/skillhub-web:edge
-          imagePullPolicy: IfNotPresent
+          image: ghcr.io/iflytek/skillhub-web:latest
+          imagePullPolicy: Always
           env:
             - name: SKILLHUB_API_UPSTREAM
               value: http://skillhub-server:8080
+            - name: SKILLHUB_PUBLIC_BASE_URL
+              value: https://skillhub.example.com
           ports:
             - containerPort: 80
               name: http
@@ -36,3 +38,10 @@ spec:
               port: http
             initialDelaySeconds: 10
             periodSeconds: 15
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi

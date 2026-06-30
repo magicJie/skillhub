@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Seeds a default bootstrap admin account for any runtime profile.
- * Idempotent: skips if admin credential already exists.
+ * Idempotent: creates the bootstrap account if missing and keeps its configured password in sync.
  */
 @Component
 public class BootstrapAdminInitializer implements ApplicationRunner {
@@ -100,6 +100,12 @@ public class BootstrapAdminInitializer implements ApplicationRunner {
                             passwordEncoder.encode(bootstrapAdminProperties.getPassword())
                     )
             );
+        } else if (!passwordEncoder.matches(bootstrapAdminProperties.getPassword(), existingCredential.getPasswordHash())) {
+            existingCredential.setPasswordHash(passwordEncoder.encode(bootstrapAdminProperties.getPassword()));
+            existingCredential.setFailedAttempts(0);
+            existingCredential.setLockedUntil(null);
+            localCredentialRepository.save(existingCredential);
+            log.info("Bootstrap admin password synchronized for account: {}", bootstrapAdminProperties.getUsername());
         }
 
         // 3. Assign SUPER_ADMIN role

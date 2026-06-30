@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: scanner
-          image: ghcr.io/iflytek/skillhub-scanner:edge
+          image: ghcr.io/iflytek/skillhub-scanner:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
@@ -46,3 +46,10 @@ spec:
               port: http
             initialDelaySeconds: 20
             periodSeconds: 15
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi

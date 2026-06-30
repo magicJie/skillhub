@@ -96,7 +96,7 @@ public class CliSkillController extends BaseApiController {
     }
 
     @PostMapping(value = "/{namespace}/publish/validate", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @RateLimit(category = "publish", authenticated = 10, anonymous = 0)
+    @RateLimit(category = "publish-validate", authenticated = 120, anonymous = 0)
     public ApiResponse<CliDryRunResponse> validatePublish(
             @PathVariable String namespace,
             @RequestPart("file") MultipartFile file,

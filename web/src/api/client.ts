@@ -312,8 +312,15 @@ export const authApi = {
       }))
   },
 
-  async getMethods(returnTo?: string): Promise<AuthMethod[]> {
-    const query = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ''
+  async getMethods(returnTo?: string, adminEntry = false): Promise<AuthMethod[]> {
+    const params = new URLSearchParams()
+    if (returnTo) {
+      params.set('returnTo', returnTo)
+    }
+    if (adminEntry) {
+      params.set('admin', 'true')
+    }
+    const query = params.toString() ? `?${params.toString()}` : ''
     const methods = await fetchJson<AuthMethod[]>(`/api/v1/auth/methods${query}`)
     return methods
       .filter((method) => method.id && method.methodType && method.provider && method.displayName && method.actionUrl)
@@ -327,8 +334,9 @@ export const authApi = {
       }))
   },
 
-  async localLogin(request: LocalLoginRequest): Promise<User> {
-    return fetchJson<User>('/api/v1/auth/local/login', {
+  async localLogin(request: LocalLoginRequest, adminEntry = false): Promise<User> {
+    const query = adminEntry ? '?admin=true' : ''
+    return fetchJson<User>(`/api/v1/auth/local/login${query}`, {
       method: 'POST',
       headers: await ensureCsrfHeaders({
         'Content-Type': 'application/json',

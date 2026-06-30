@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.auth.oauth;
 
+import com.iflytek.skillhub.auth.config.AuthMethodProperties;
 import com.iflytek.skillhub.auth.identity.IdentityBindingService;
 import com.iflytek.skillhub.auth.policy.AccessPolicy;
 import jakarta.servlet.http.HttpSession;
@@ -8,13 +9,16 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 class OAuth2AuthorizationRequestResolverTest {
 
     private SkillHubOAuth2AuthorizationRequestResolver resolver;
+    private AuthMethodProperties authMethodProperties;
 
     @BeforeEach
     void setUp() {
@@ -35,9 +39,11 @@ class OAuth2AuthorizationRequestResolverTest {
                 mock(AccessPolicy.class),
                 mock(IdentityBindingService.class)
         );
+        authMethodProperties = new AuthMethodProperties();
         resolver = new SkillHubOAuth2AuthorizationRequestResolver(
                 new InMemoryClientRegistrationRepository(github),
-                oauthLoginFlowService
+                oauthLoginFlowService,
+                authMethodProperties
         );
     }
 
@@ -64,5 +70,14 @@ class OAuth2AuthorizationRequestResolverTest {
         HttpSession session = request.getSession(false);
         assertThat(session).isNotNull();
         assertThat(session.getAttribute(OAuthLoginRedirectSupport.SESSION_RETURN_TO_ATTRIBUTE)).isNull();
+    }
+
+    @Test
+    void resolve_rejectsDisabledProvider() {
+        authMethodProperties.setOauthEnabledProviders(java.util.List.of("keycloak"));
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/oauth2/authorization/github");
+
+        assertThatThrownBy(() -> resolver.resolve(request, "github"))
+                .isInstanceOf(OAuth2AuthenticationException.class);
     }
 }

@@ -1,13 +1,13 @@
 ---
 name: skillhub-registry
-description: Use this when you need to search, inspect, install, or publish agent skills against a SkillHub registry. SkillHub is a skill registry with a ClawHub-compatible API layer, so prefer the `clawhub` CLI for registry operations instead of making raw HTTP calls.
+description: Use this when you need to search, inspect, install, or publish agent skills against a SkillHub registry. Use the native `skillhub` CLI for registry operations.
 ---
 
 # SkillHub Registry
 
 Use this skill when you need to work with a SkillHub registry: search skills, inspect metadata, install a package, or publish a new version.
 
-> Important: Prefer the `clawhub` CLI for registry workflows. SkillHub exposes a ClawHub-compatible API surface and a discovery endpoint at `/.well-known/clawhub.json`, so the CLI is the safest path for auth, resolution, and download behavior. Only fall back to raw HTTP when debugging the server itself.
+> Important: Use the native `skillhub` CLI for registry workflows. It understands SkillHub namespaces, install scopes, install directories, and agent profiles. Only fall back to raw HTTP when debugging the server itself.
 
 ## What SkillHub Is
 
@@ -16,68 +16,53 @@ SkillHub is an enterprise-oriented skill registry. It stores versioned skill pac
 Key facts:
 
 - Internal coordinates use `@{namespace}/{skill_slug}`.
-- If using the clawhub CLI, the compatible format is `{namespace}--{skill_slug}`.
-- ClawHub-compatible clients use a `{namespace}--{skill_slug}` slug instead.
+- Native SkillHub CLI commands use `--namespace {namespace_slug}` for non-global namespaces.
 - `latest` always means the latest published version, never draft or pending review.
 - Public skills in `@global` can be downloaded anonymously.
 - If no namespace is specified, it defaults to `@global`.
-- `{skill_slug}` can be used instead of `global--{skill_slug}`
 - Team namespace skills and non-public skills require authentication.
 
 ## Configure The CLI
 
-Point `clawhub` at the SkillHub base URL:
+Point `skillhub` at the SkillHub base URL:
 
 ```bash
-export CLAWHUB_REGISTRY=https://skillhub.your-company.com
+export SKILLHUB_REGISTRY=https://skillhub.your-company.com
 ```
 
 Alternatively, use the `--registry` parameter every time, for example:
 
 ```bash
-npx clawhub install my-skill --registry https://skillhub.your-company.com
+npx @astron-team/skillhub@latest install my-skill --registry https://skillhub.your-company.com
 ```
 
 
 If you need authenticated access, provide an API token:
 
 ```bash
-clawhub login --token sk_your_api_token_here
-```
-
-Optional local check:
-
-```bash
-curl https://skillhub.your-company.com/.well-known/clawhub.json
-```
-
-Expected response:
-
-```json
-{"apiBase":"/api/v1"}
+skillhub login --registry https://skillhub.your-company.com --token sk_your_api_token_here
 ```
 
 ## Coordinate Rules - IMPORTANT
 
-SkillHub has two naming forms:
+SkillHub uses namespace-aware coordinates:
 
-| SkillHub coordinate | Canonical slug for `clawhub` |
+| SkillHub coordinate | Native `skillhub` CLI |
 |---|---|
 | `@global/my-skill` | `my-skill` |
-| `@team-name/my-skill` | `team-name--my-skill` |
+| `@team-name/my-skill` | `my-skill --namespace team-name` |
 
 Rules:
 
-- `--` is the namespace separator in the compatibility layer.
-- If there is no `--`, the skill is treated as `@global/...`.
+- `skillhub` defaults to `@global` unless `--namespace` is provided.
 - `latest` resolves to the latest published version only.
 
 Examples:
 
 ```bash
-npx clawhub install my-skill
-npx clawhub install my-skill@1.2.0
-npx clawhub install team-name--my-skill
+npx @astron-team/skillhub@latest install my-skill
+npx @astron-team/skillhub@latest install my-skill --version 1.2.0
+npx @astron-team/skillhub@latest install my-skill --namespace team-name
 ```
 
 ## Common Workflows
@@ -85,28 +70,29 @@ npx clawhub install team-name--my-skill
 ### Search
 
 ```bash
-npx clawhub search email
+npx @astron-team/skillhub@latest search email
 ```
 
 Use an empty query when you want a broad listing:
 
 ```bash
-npx clawhub search ""
+npx @astron-team/skillhub@latest search ""
 ```
 
 ### Inspect A Skill
 
 ```bash
-npx clawhub info my-skill
-npx clawhub info team-name--my-skill
+npx @astron-team/skillhub@latest search my-skill
 ```
+
+Open the skill detail page in SkillHub when you need complete metadata, files, ratings, and install commands.
 
 ### Install
 
 ```bash
-npx clawhub install my-skill
-npx clawhub install my-skill@1.2.0
-npx clawhub install team-name--my-skill
+npx @astron-team/skillhub@latest install my-skill
+npx @astron-team/skillhub@latest install my-skill --version 1.2.0
+npx @astron-team/skillhub@latest install my-skill --namespace team-name --agent codex
 ```
 
 ### Publish
@@ -114,7 +100,7 @@ npx clawhub install team-name--my-skill
 Prepare a skill package directory, then publish it:
 
 ```bash
-npx clawhub publish ./my-skill
+npx @astron-team/skillhub@latest publish ./my-skill --namespace team-name
 ```
 
 Publishing requires authentication and sufficient permissions in the target namespace.

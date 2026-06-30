@@ -36,6 +36,7 @@ import java.io.IOException;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Instant;
@@ -198,7 +199,8 @@ public class SkillPublishService {
             return new DryRunResult(false, errors, warnings, null, null);
         }
 
-        if (metadata.version() == null || metadata.version().isBlank()) {
+        boolean explicitVersion = metadata.version() != null && !metadata.version().isBlank();
+        if (!explicitVersion) {
             resolvedVersion = AUTO_VERSION_FORMATTER.format(currentTime());
         } else {
             resolvedVersion = metadata.version();
@@ -227,8 +229,12 @@ public class SkillPublishService {
                         errors.add("Cannot publish to archived skill: " + resolvedSlug);
                     }
                     if (resolvedVersion != null) {
-                        var existingVersion = skillVersionRepository.findBySkillIdAndVersion(existing.getId(), resolvedVersion);
-                        if (existingVersion.isPresent() && existingVersion.get().getStatus() == SkillVersionStatus.PUBLISHED) {
+                        var existingVersion = explicitVersion
+                                ? skillVersionRepository.findBySkillIdAndVersion(existing.getId(), resolvedVersion)
+                                : findVersionWithSameFingerprint(existing.getId(), entries);
+                        if (existingVersion.isPresent()
+                                && (!explicitVersion || existingVersion.get().getStatus() == SkillVersionStatus.PUBLISHED)) {
+                            resolvedVersion = existingVersion.get().getVersion();
                             errors.add("Version already published: " + resolvedVersion);
                         }
                     }
@@ -358,7 +364,8 @@ public class SkillPublishService {
 
         String skillMdContent = new String(skillMd.content());
         SkillMetadata metadata = skillMetadataParser.parse(skillMdContent);
-        if (metadata.version() == null || metadata.version().isBlank()) {
+        boolean explicitVersion = metadata.version() != null && !metadata.version().isBlank();
+        if (!explicitVersion) {
             String autoVersion = AUTO_VERSION_FORMATTER.format(currentTime());
             metadata = new SkillMetadata(metadata.name(), metadata.description(), autoVersion, metadata.body(), metadata.frontmatter());
         }
@@ -412,6 +419,13 @@ public class SkillPublishService {
 
         if (skill.getStatus() == SkillStatus.ARCHIVED) {
             throw new DomainBadRequestException("error.skill.publish.archived", skillSlug);
+        }
+
+        if (!explicitVersion) {
+            findVersionWithSameFingerprint(skill.getId(), entries)
+                    .ifPresent(existing -> {
+                        throw new DomainBadRequestException("error.skill.version.exists", existing.getVersion());
+                    });
         }
 
         // 6c. Auto-withdraw pending review versions
@@ -635,6 +649,48 @@ public class SkillPublishService {
         return warnings.stream()
                 .map(warning -> "- " + warning)
                 .reduce("", (left, right) -> left.isEmpty() ? right : left + "\n" + right);
+    }
+
+    private java.util.Optional<SkillVersion> findVersionWithSameFingerprint(Long skillId, List<PackageEntry> entries) {
+        String packageFingerprint = computePackageFingerprint(entries);
+        return skillVersionRepository.findBySkillId(skillId).stream()
+                .filter(version -> packageFingerprint.equals(computeStoredVersionFingerprint(version.getId())))
+                .findFirst();
+    }
+
+    private String computePackageFingerprint(List<PackageEntry> entries) {
+        try {
+            MessageDigest entryDigest = MessageDigest.getInstance("SHA-256");
+            HexFormat hexFormat = HexFormat.of();
+            MessageDigest versionDigest = MessageDigest.getInstance("SHA-256");
+            entries.stream()
+                    .sorted(Comparator.comparing(PackageEntry::path))
+                    .forEach(entry -> {
+                        byte[] hash = entryDigest.digest(entry.content());
+                        String line = entry.path() + ":" + hexFormat.formatHex(hash) + "\n";
+                        versionDigest.update(line.getBytes(StandardCharsets.UTF_8));
+                        entryDigest.reset();
+                    });
+            return "sha256:" + hexFormat.formatHex(versionDigest.digest());
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to compute package fingerprint", e);
+        }
+    }
+
+    private String computeStoredVersionFingerprint(Long versionId) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            List<SkillFile> files = skillFileRepository.findByVersionId(versionId).stream()
+                    .sorted(Comparator.comparing(SkillFile::getFilePath))
+                    .toList();
+            for (SkillFile file : files) {
+                String line = file.getFilePath() + ":" + file.getSha256() + "\n";
+                digest.update(line.getBytes(StandardCharsets.UTF_8));
+            }
+            return "sha256:" + HexFormat.of().formatHex(digest.digest());
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to compute version fingerprint", e);
+        }
     }
 
     private void assertNamespaceWritable(Namespace namespace) {

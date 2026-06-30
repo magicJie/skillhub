@@ -24,6 +24,10 @@ spec:
           env:
             - name: POSTGRES_DB
               value: skillhub
+            # Longhorn/ext4 卷根目录含 lost+found，initdb 拒绝直接使用挂载点，
+            # 故将数据目录指向子目录
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
             - name: POSTGRES_USER
               valueFrom:
                 secretKeyRef:

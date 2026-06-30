@@ -14,9 +14,23 @@ spec:
       labels:
         app.kubernetes.io/name: skillhub-server
     spec:
+      initContainers:
+        - name: fix-storage-permissions
+          image: ghcr.io/iflytek/skillhub-server:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - chown -R 100:101 /var/lib/skillhub/storage && chmod -R u+rwX,g+rwX /var/lib/skillhub/storage
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+          volumeMounts:
+            - name: skillhub-storage
+              mountPath: /var/lib/skillhub/storage
       containers:
         - name: server
-          image: ghcr.io/iflytek/skillhub-server:edge
+          image: ghcr.io/iflytek/skillhub-server:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
@@ -66,6 +80,18 @@ spec:
                   name: skillhub-config
                   key: skillhub-storage-provider
 
+            # Publish
+            - name: SKILLHUB_PUBLISH_MAX_FILE_COUNT
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: publish-max-file-count
+            - name: SKILLHUB_PUBLISH_ALLOWED_FILE_EXTENSIONS
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: publish-allowed-file-extensions
+
             # Scanner
             - name: SKILLHUB_SECURITY_SCANNER_ENABLED
               valueFrom:
@@ -89,6 +115,43 @@ spec:
                 configMapKeyRef:
                   name: skillhub-config
                   key: session-cookie-secure
+
+            # Auth methods
+            - name: SKILLHUB_AUTH_METHODS_PASSWORD_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: auth-methods-password-enabled
+            - name: SKILLHUB_AUTH_METHODS_PASSWORD_ADMIN_ENTRY_ONLY
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: auth-methods-password-admin-entry-only
+            - name: SKILLHUB_AUTH_METHODS_REGISTRATION_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: auth-methods-registration-enabled
+            - name: SKILLHUB_AUTH_METHODS_OAUTH_ENABLED_PROVIDERS
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: auth-methods-oauth-enabled-providers
+            - name: SKILLHUB_AUTH_METHODS_PRIMARY_METHOD
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: auth-methods-primary-method
+            - name: SKILLHUB_ACCESS_POLICY_MODE
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: access-policy-mode
+            - name: SKILLHUB_ACCESS_POLICY_ALLOWED_PROVIDERS
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: access-policy-allowed-providers
 
             # Bootstrap Admin (non-sensitive from ConfigMap)
             - name: BOOTSTRAP_ADMIN_ENABLED
@@ -139,6 +202,55 @@ spec:
                   key: oauth2-github-client-secret
                   optional: true
 
+            # Download rate limiting
+            - name: SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: skillhub-secret
+                  key: skillhub-download-anon-cookie-secret
+
+            # Keycloak OIDC
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: skillhub-secret
+                  key: keycloak-client-id
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: skillhub-secret
+                  key: keycloak-client-secret
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_PROVIDER
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: keycloak-provider
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_AUTHORIZATION_GRANT_TYPE
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: keycloak-authorization-grant-type
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_REDIRECT_URI
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: keycloak-redirect-uri
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_SCOPE
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: keycloak-scope
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_CLIENT_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: keycloak-client-name
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_ISSUER_URI
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: keycloak-issuer-uri
+
           volumeMounts:
             - name: skillhub-storage
               mountPath: /var/lib/skillhub/storage
@@ -146,14 +258,25 @@ spec:
             httpGet:
               path: /actuator/health
               port: http
-            initialDelaySeconds: 20
+            initialDelaySeconds: 60
             periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 12
           livenessProbe:
             httpGet:
               path: /actuator/health
               port: http
-            initialDelaySeconds: 30
+            initialDelaySeconds: 90
             periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
       volumes:
         - name: skillhub-storage
           persistentVolumeClaim:

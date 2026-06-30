@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.controller;
 
+import com.iflytek.skillhub.auth.config.AuthMethodProperties;
 import com.iflytek.skillhub.auth.local.LocalAuthService;
 import com.iflytek.skillhub.auth.local.PasswordResetService;
 import com.iflytek.skillhub.auth.exception.AuthFlowException;
@@ -13,6 +14,7 @@ import com.iflytek.skillhub.dto.LocalLoginRequest;
 import com.iflytek.skillhub.dto.LocalRegisterRequest;
 import com.iflytek.skillhub.dto.PasswordResetConfirmRequest;
 import com.iflytek.skillhub.dto.PasswordResetRequestDto;
+import com.iflytek.skillhub.exception.ForbiddenException;
 import com.iflytek.skillhub.exception.UnauthorizedException;
 import com.iflytek.skillhub.metrics.SkillHubMetrics;
 import com.iflytek.skillhub.ratelimit.RateLimit;
@@ -23,6 +25,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -38,25 +41,29 @@ public class LocalAuthController extends BaseApiController {
     private final PlatformSessionService platformSessionService;
     private final AuthFailureThrottleService authFailureThrottleService;
     private final PasswordResetService passwordResetService;
+    private final AuthMethodProperties authMethodProperties;
 
     public LocalAuthController(ApiResponseFactory responseFactory,
                                LocalAuthService localAuthService,
                                SkillHubMetrics skillHubMetrics,
                                PlatformSessionService platformSessionService,
                                AuthFailureThrottleService authFailureThrottleService,
-                               PasswordResetService passwordResetService) {
+                               PasswordResetService passwordResetService,
+                               AuthMethodProperties authMethodProperties) {
         super(responseFactory);
         this.localAuthService = localAuthService;
         this.skillHubMetrics = skillHubMetrics;
         this.platformSessionService = platformSessionService;
         this.authFailureThrottleService = authFailureThrottleService;
         this.passwordResetService = passwordResetService;
+        this.authMethodProperties = authMethodProperties;
     }
 
     @PostMapping("/register")
     @RateLimit(category = "auth-register", authenticated = 10, anonymous = 5, windowSeconds = 300)
     public ApiResponse<AuthMeResponse> register(@Valid @RequestBody LocalRegisterRequest request,
                                                 HttpServletRequest httpRequest) {
+        assertLocalRegistrationEnabled();
         PlatformPrincipal principal = localAuthService.register(request.username(), request.password(), request.email());
         skillHubMetrics.incrementUserRegister();
         platformSessionService.establishSession(principal, httpRequest);
@@ -66,7 +73,9 @@ public class LocalAuthController extends BaseApiController {
     @PostMapping("/login")
     @RateLimit(category = "auth-local-login", authenticated = 20, anonymous = 10, windowSeconds = 60)
     public ApiResponse<AuthMeResponse> login(@Valid @RequestBody LocalLoginRequest request,
+                                             @RequestParam(name = "admin", defaultValue = "false") boolean adminEntry,
                                              HttpServletRequest httpRequest) {
+        assertPasswordLoginEnabled(adminEntry);
         authFailureThrottleService.assertAllowed("local", request.username(), resolveClientIp(httpRequest));
         PlatformPrincipal principal;
         try {
@@ -91,6 +100,7 @@ public class LocalAuthController extends BaseApiController {
     @RateLimit(category = "auth-change-password", authenticated = 5, anonymous = 20, windowSeconds = 300)
     public ApiResponse<Void> changePassword(@AuthenticationPrincipal PlatformPrincipal principal,
                                             @Valid @RequestBody ChangePasswordRequest request) {
+        assertPasswordFeatureEnabled();
         if (principal == null) {
             throw new UnauthorizedException("error.auth.required");
         }
@@ -101,6 +111,7 @@ public class LocalAuthController extends BaseApiController {
     @PostMapping("/password-reset/request")
     @RateLimit(category = "auth-password-reset-request", authenticated = 8, anonymous = 5, windowSeconds = 300)
     public ApiResponse<Void> requestPasswordReset(@Valid @RequestBody PasswordResetRequestDto request) {
+        assertPasswordFeatureEnabled();
         passwordResetService.requestPasswordReset(request.email());
         return ok("response.auth.password.reset.requested", null);
     }
@@ -108,6 +119,7 @@ public class LocalAuthController extends BaseApiController {
     @PostMapping("/password-reset/confirm")
     @RateLimit(category = "auth-password-reset-confirm", authenticated = 10, anonymous = 10, windowSeconds = 300)
     public ApiResponse<Void> confirmPasswordReset(@Valid @RequestBody PasswordResetConfirmRequest request) {
+        assertPasswordFeatureEnabled();
         passwordResetService.confirmPasswordReset(request.email(), request.code(), request.newPassword());
         return ok("response.auth.password.reset.confirmed", null);
     }
@@ -124,5 +136,25 @@ public class LocalAuthController extends BaseApiController {
             ip = ip.split(",")[0].trim();
         }
         return ip;
+    }
+
+    private void assertPasswordFeatureEnabled() {
+        if (!authMethodProperties.isPasswordEnabled()) {
+            throw new ForbiddenException("error.auth.local.disabled");
+        }
+    }
+
+    private void assertPasswordLoginEnabled(boolean adminEntry) {
+        assertPasswordFeatureEnabled();
+        if (authMethodProperties.isPasswordAdminEntryOnly() && !adminEntry) {
+            throw new ForbiddenException("error.auth.local.adminEntryRequired");
+        }
+    }
+
+    private void assertLocalRegistrationEnabled() {
+        if (!authMethodProperties.isRegistrationEnabled()) {
+            throw new ForbiddenException("error.auth.local.registration.disabled");
+        }
+        assertPasswordFeatureEnabled();
     }
 }

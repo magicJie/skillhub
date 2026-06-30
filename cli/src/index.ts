@@ -287,6 +287,18 @@ cli
     return runCommand(() => publishCommand(path, options), Boolean(options.json))
   })
 
+cli
+  .command('sync <path>', 'Sync a local skill package')
+  .option('--namespace <slug>', 'Namespace')
+  .option('--visibility <v>', 'Visibility (public|namespace-only|private)')
+  .option('--dry-run', 'Validate without publishing')
+  .option('--registry <url>', 'Registry URL')
+  .option('--token <token>', 'API token')
+  .option('--json', 'Output JSON')
+  .action((path: string, options: PublishCommandOptions) => {
+    return runCommand(() => publishCommand(path, options), Boolean(options.json))
+  })
+
 cli.help()
 
 if (import.meta.main) {

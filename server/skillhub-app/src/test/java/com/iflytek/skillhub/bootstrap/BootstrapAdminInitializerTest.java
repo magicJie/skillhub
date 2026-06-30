@@ -134,6 +134,7 @@ class BootstrapAdminInitializerTest {
         LocalCredential existingCredential = new LocalCredential("docker-admin", "admin", "encoded-password");
 
         when(localCredentialRepository.findByUsernameIgnoreCase("admin")).thenReturn(Optional.of(existingCredential));
+        when(passwordEncoder.matches("ChangeMe!2026", "encoded-password")).thenReturn(true);
         when(userAccountRepository.findById("docker-admin")).thenReturn(Optional.empty());
         when(userAccountRepository.save(any(UserAccount.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(roleRepository.findByCode("SUPER_ADMIN")).thenReturn(Optional.of(superAdminRole));
@@ -162,6 +163,7 @@ class BootstrapAdminInitializerTest {
         UserAccount existingUser = new UserAccount("docker-admin", "Existing Admin", "existing-admin@example.com", null);
 
         when(localCredentialRepository.findByUsernameIgnoreCase("admin")).thenReturn(Optional.of(existingCredential));
+        when(passwordEncoder.matches("ChangeMe!2026", "encoded-password")).thenReturn(true);
         when(userAccountRepository.findById("docker-admin")).thenReturn(Optional.of(existingUser));
         when(roleRepository.findByCode("SUPER_ADMIN")).thenReturn(Optional.of(superAdminRole));
         when(userRoleBindingRepository.findByUserId("docker-admin")).thenReturn(List.of());
@@ -176,6 +178,39 @@ class BootstrapAdminInitializerTest {
         verify(localCredentialRepository, never()).save(any(LocalCredential.class));
         verify(userRoleBindingRepository).save(any(UserRoleBinding.class));
         verify(namespaceMemberRepository).save(any(NamespaceMember.class));
+    }
+
+    @Test
+    void shouldSynchronizeBootstrapAdminPasswordWhenConfiguredPasswordChanges() throws Exception {
+        bootstrapAdminProperties.setEnabled(true);
+        Namespace global = new Namespace("global", "Global", "system");
+        setField(global, "id", 1L);
+
+        Role superAdminRole = new Role();
+        setField(superAdminRole, "id", 1L);
+        setField(superAdminRole, "code", "SUPER_ADMIN");
+
+        LocalCredential existingCredential = new LocalCredential("docker-admin", "admin", "old-password");
+        existingCredential.setFailedAttempts(3);
+        existingCredential.setLockedUntil(java.time.Instant.parse("2026-01-01T00:00:00Z"));
+        UserAccount existingUser = new UserAccount("docker-admin", "Existing Admin", "existing-admin@example.com", null);
+
+        when(localCredentialRepository.findByUsernameIgnoreCase("admin")).thenReturn(Optional.of(existingCredential));
+        when(passwordEncoder.matches("ChangeMe!2026", "old-password")).thenReturn(false);
+        when(passwordEncoder.encode("ChangeMe!2026")).thenReturn("new-password");
+        when(userAccountRepository.findById("docker-admin")).thenReturn(Optional.of(existingUser));
+        when(roleRepository.findByCode("SUPER_ADMIN")).thenReturn(Optional.of(superAdminRole));
+        when(userRoleBindingRepository.findByUserId("docker-admin")).thenReturn(List.of());
+        when(namespaceRepository.findBySlug("global")).thenReturn(Optional.of(global));
+        when(namespaceMemberRepository.findByNamespaceIdAndUserId(1L, "docker-admin")).thenReturn(Optional.empty());
+
+        initializer.run(new DefaultApplicationArguments(new String[0]));
+
+        ArgumentCaptor<LocalCredential> credentialCaptor = ArgumentCaptor.forClass(LocalCredential.class);
+        verify(localCredentialRepository).save(credentialCaptor.capture());
+        assertEquals("new-password", credentialCaptor.getValue().getPasswordHash());
+        assertEquals(0, credentialCaptor.getValue().getFailedAttempts());
+        assertEquals(null, credentialCaptor.getValue().getLockedUntil());
     }
 
     @Test

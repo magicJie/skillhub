@@ -5,5 +5,9 @@ public record AuthMethodResponse(
     String methodType,
     String provider,
     String displayName,
-    String actionUrl
+    String actionUrl,
+    String protocol,
+    String icon,
+    boolean primary,
+    boolean registrationEnabled
 ) {}

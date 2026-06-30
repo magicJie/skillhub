@@ -21,6 +21,10 @@ export interface AuthMethod {
   provider: string
   displayName: string
   actionUrl: string
+  protocol?: string
+  icon?: string
+  primary?: boolean
+  registrationEnabled?: boolean
 }
 
 export type ApiToken = Omit<components['schemas']['TokenSummaryResponse'], 'id' | 'name' | 'tokenPrefix' | 'createdAt'> & {

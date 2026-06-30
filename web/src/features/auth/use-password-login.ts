@@ -8,7 +8,7 @@ import { clearSessionScopedQueries } from '@/features/notification/notification-
  * Password-login mutation that can switch between local auth and direct upstream auth based on
  * runtime configuration.
  */
-export function usePasswordLogin() {
+export function usePasswordLogin(adminEntry = false) {
   const queryClient = useQueryClient()
   const directAuthConfig = getDirectAuthRuntimeConfig()
 
@@ -17,7 +17,7 @@ export function usePasswordLogin() {
       if (directAuthConfig.enabled && directAuthConfig.provider) {
         return authApi.directLogin(directAuthConfig.provider, request)
       }
-      return authApi.localLogin(request)
+      return authApi.localLogin(request, adminEntry)
     },
     onSuccess: (user) => {
       clearSessionScopedQueries(queryClient)

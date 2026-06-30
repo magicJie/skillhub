@@ -87,5 +87,8 @@ CLAUDE.md
 # Local config file
 .mcp.json
 
-# k8s local deployment overlays
+# k8s secret with real credentials (never commit)
+deploy/k8s/base/secret.yaml
+deploy/k8s/overlays/*.local/
 deploy/k8s/overlays/local/
+/web/.pnpm-store/

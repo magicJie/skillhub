@@ -4,11 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import com.iflytek.skillhub.auth.bootstrap.PassiveSessionAuthenticator;
+import com.iflytek.skillhub.auth.config.AuthMethodProperties;
 import com.iflytek.skillhub.auth.direct.DirectAuthProvider;
 import com.iflytek.skillhub.auth.direct.DirectAuthRequest;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.config.AuthSessionBootstrapProperties;
 import com.iflytek.skillhub.config.DirectAuthProperties;
+import com.iflytek.skillhub.dto.AuthMethodResponse;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -60,6 +62,7 @@ class AuthMethodCatalogTest {
 
         AuthMethodCatalog catalog = new AuthMethodCatalog(
             oauthProperties,
+            new AuthMethodProperties(),
             directAuthProperties,
             bootstrapProperties,
             List.of(directProvider),
@@ -109,6 +112,7 @@ class AuthMethodCatalogTest {
 
         AuthMethodCatalog catalog = new AuthMethodCatalog(
             oauthProperties,
+            new AuthMethodProperties(),
             directAuthProperties,
             bootstrapProperties,
             List.of(directProvider),
@@ -121,5 +125,111 @@ class AuthMethodCatalogTest {
                 "direct-private-sso:private-sso",
                 "bootstrap-private-sso:private-sso"
             );
+    }
+
+    @Test
+    void listMethodsShouldHonorConfiguredEnabledMethods() {
+        OAuth2ClientProperties oauthProperties = new OAuth2ClientProperties();
+        oauthProperties.getRegistration().put("github", oauthRegistration("GitHub"));
+        oauthProperties.getRegistration().put("keycloak", oauthRegistration("Keycloak"));
+
+        AuthMethodProperties authMethodProperties = new AuthMethodProperties();
+        authMethodProperties.setPasswordEnabled(false);
+        authMethodProperties.setOauthEnabledProviders(List.of("keycloak"));
+        authMethodProperties.setPrimaryMethod("oidc");
+
+        AuthMethodCatalog catalog = new AuthMethodCatalog(
+            oauthProperties,
+            authMethodProperties,
+            new DirectAuthProperties(),
+            new AuthSessionBootstrapProperties(),
+            List.of(),
+            List.of()
+        );
+
+        assertThat(catalog.listMethods(null))
+            .extracting(method -> method.id() + ":" + method.displayName())
+            .containsExactly("oauth-keycloak:Keycloak");
+        assertThat(catalog.listMethods(null).getFirst())
+            .extracting("protocol", "icon", "primary", "registrationEnabled")
+            .containsExactly("oidc", "key", true, true);
+    }
+
+    @Test
+    void listMethodsShouldAllowPasswordLoginWhileDisablingSelfRegistration() {
+        AuthMethodProperties authMethodProperties = new AuthMethodProperties();
+        authMethodProperties.setRegistrationEnabled(false);
+
+        AuthMethodCatalog catalog = new AuthMethodCatalog(
+            new OAuth2ClientProperties(),
+            authMethodProperties,
+            new DirectAuthProperties(),
+            new AuthSessionBootstrapProperties(),
+            List.of(),
+            List.of()
+        );
+
+        assertThat(catalog.listMethods(null))
+            .singleElement()
+            .extracting("id", "registrationEnabled")
+            .containsExactly("local-password", false);
+    }
+
+    @Test
+    void listMethodsShouldHidePasswordLoginUntilAdminEntryWhenConfigured() {
+        OAuth2ClientProperties oauthProperties = new OAuth2ClientProperties();
+        oauthProperties.getRegistration().put("keycloak", oauthRegistration("Keycloak"));
+
+        AuthMethodProperties authMethodProperties = new AuthMethodProperties();
+        authMethodProperties.setPasswordAdminEntryOnly(true);
+        authMethodProperties.setOauthEnabledProviders(List.of("keycloak"));
+
+        AuthMethodCatalog catalog = new AuthMethodCatalog(
+            oauthProperties,
+            authMethodProperties,
+            new DirectAuthProperties(),
+            new AuthSessionBootstrapProperties(),
+            List.of(),
+            List.of()
+        );
+
+        assertThat(catalog.listMethods(null))
+            .extracting(AuthMethodResponse::id)
+            .containsExactly("oauth-keycloak");
+
+        assertThat(catalog.listMethods(null, true))
+            .extracting(AuthMethodResponse::id)
+            .containsExactly("local-password", "oauth-keycloak");
+    }
+
+    @Test
+    void listOAuthProvidersShouldHonorConfiguredProviderAllowlist() {
+        OAuth2ClientProperties oauthProperties = new OAuth2ClientProperties();
+        oauthProperties.getRegistration().put("github", oauthRegistration("GitHub"));
+        oauthProperties.getRegistration().put("keycloak", oauthRegistration("Keycloak"));
+
+        AuthMethodProperties authMethodProperties = new AuthMethodProperties();
+        authMethodProperties.setOauthEnabledProviders(List.of("OIDC"));
+
+        AuthMethodCatalog catalog = new AuthMethodCatalog(
+            oauthProperties,
+            authMethodProperties,
+            new DirectAuthProperties(),
+            new AuthSessionBootstrapProperties(),
+            List.of(),
+            List.of()
+        );
+
+        assertThat(catalog.listOAuthProviders("/dashboard"))
+            .extracting(provider -> provider.id() + ":" + provider.authorizationUrl())
+            .containsExactly("keycloak:/oauth2/authorization/keycloak?returnTo=%2Fdashboard");
+    }
+
+    private OAuth2ClientProperties.Registration oauthRegistration(String clientName) {
+        OAuth2ClientProperties.Registration registration = new OAuth2ClientProperties.Registration();
+        registration.setClientName(clientName);
+        registration.setClientId("client");
+        registration.setClientSecret("secret");
+        return registration;
     }
 }

@@ -20,6 +20,19 @@ vi.mock('@/features/auth/login-button', () => ({
   LoginButton: () => null,
 }))
 
+vi.mock('@/features/auth/use-auth-methods', () => ({
+  useAuthMethods: () => ({
+    data: [{
+      id: 'local-password',
+      methodType: 'PASSWORD',
+      provider: 'local',
+      displayName: 'Local Account',
+      actionUrl: '/api/v1/auth/local/login',
+      registrationEnabled: true,
+    }],
+  }),
+}))
+
 vi.mock('@/features/auth/use-local-auth', () => ({
   useLocalRegister: () => ({
     mutateAsync: vi.fn(),
@@ -30,6 +43,7 @@ vi.mock('@/features/auth/use-local-auth', () => ({
 
 vi.mock('@/shared/ui/button', () => ({
   Button: ({ children }: { children: unknown }) => children,
+  buttonVariants: () => '',
 }))
 
 vi.mock('@/shared/ui/card', () => ({

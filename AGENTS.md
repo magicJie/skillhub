@@ -4,6 +4,11 @@
 discovering, and managing reusable skill packages across an organization. It provides a **REST API
 backend**, a **React web UI**, a **security scanner**, and a **ClawHub CLI compatibility layer**.
 
+## Hard Safety Rule
+
+- Kubernetes operations must not modify resources outside the `skillhub` namespace. Any cluster
+  write action must explicitly target `-n skillhub` or namespaced SkillHub manifests only.
+
 ## Quick Reference
 
 | Item       | Value                                                      |
@@ -318,6 +323,51 @@ make parallel-init TASK=feature-name
 
 Creates dedicated Claude, Codex, and integration worktrees as sibling directories.
 See `docs/13-parallel-workflow.md` for details.
+
+### Upstream Sync Workflow
+
+This fork carries product and deployment customizations that are not necessarily suitable for
+upstream PRs. Treat upstream synchronization as one-way intake from `iflytek/skillhub` into this
+customized fork.
+
+**Default approach:**
+- Preserve the customized `main` history. Prefer merge-based sync over rebase so each upstream
+  intake remains an auditable boundary.
+- Ensure `origin` points to the customized fork and `upstream` points to the public project. Disable
+  accidental upstream pushes with `git remote set-url --push upstream DISABLED` when needed.
+- Start only from a clean or intentionally stashed/committed working tree. Do not mix unrelated
+  local edits into an upstream merge.
+- Use a dated sync branch such as `sync/upstream-YYYY-MM-DD`.
+
+**Command sequence:**
+
+```bash
+git status
+git fetch upstream --prune --tags
+git fetch origin --prune
+git checkout main
+git pull --ff-only origin main
+git checkout -b sync/upstream-YYYY-MM-DD
+git merge --no-ff upstream/main -m "chore(sync): merge upstream YYYY-MM-DD"
+```
+
+**Conflict and validation rules:**
+- Keep local business, product, and deployment customizations unless an upstream bugfix or security
+  fix clearly needs to be adapted.
+- For infrastructure, dependency, CI, and test-only changes, usually prefer upstream unless they
+  conflict with local runtime requirements.
+- Do not manually edit generated files. If API contracts changed, run `make generate-api`.
+- After resolving conflicts, run at least `make test-backend-app`, `make typecheck-web`, and
+  `make lint-web`. Use `make staging` when the sync touches deployment, auth, API contracts, or
+  user-visible workflows.
+- Push the sync branch to `origin` and review it against this fork's `main`. Do not push to
+  `upstream` or use one-click fork sync for this repository.
+
+Recommended local setting:
+
+```bash
+git config rerere.enabled true
+```
 
 ## PR Submission
 

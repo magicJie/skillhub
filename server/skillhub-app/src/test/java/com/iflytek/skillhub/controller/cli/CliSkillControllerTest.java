@@ -59,6 +59,26 @@ class CliSkillControllerTest {
     }
 
     @Test
+    void publishValidateUsesSeparateBulkFriendlyRateLimit() throws Exception {
+        Method validate = CliSkillController.class.getMethod(
+                "validatePublish", String.class, MultipartFile.class, String.class, PlatformPrincipal.class);
+        Method publish = CliSkillController.class.getMethod(
+                "publish", String.class, MultipartFile.class, String.class, PlatformPrincipal.class);
+
+        RateLimit validateRateLimit = validate.getAnnotation(RateLimit.class);
+        RateLimit publishRateLimit = publish.getAnnotation(RateLimit.class);
+
+        assertNotNull(validateRateLimit);
+        assertEquals("publish-validate", validateRateLimit.category());
+        assertEquals(120, validateRateLimit.authenticated());
+        assertEquals(0, validateRateLimit.anonymous());
+        assertNotNull(publishRateLimit);
+        assertEquals("publish", publishRateLimit.category());
+        assertEquals(10, publishRateLimit.authenticated());
+        assertEquals(0, publishRateLimit.anonymous());
+    }
+
+    @Test
     void searchReturnsCompactCliResponse() throws Exception {
         given(cliSkillAppService.search("pdf", 20, null, null)).willReturn(
                 new CliSkillAppService.CliSearchResult(List.of(

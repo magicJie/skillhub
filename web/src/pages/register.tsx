@@ -3,8 +3,9 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '@/api/client'
 import { LoginButton } from '@/features/auth/login-button'
+import { useAuthMethods } from '@/features/auth/use-auth-methods'
 import { useLocalRegister } from '@/features/auth/use-local-auth'
-import { Button } from '@/shared/ui/button'
+import { Button, buttonVariants } from '@/shared/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card'
 import { Input } from '@/shared/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
@@ -55,6 +56,7 @@ export function RegisterPage() {
   const navigate = useNavigate()
   const search = useSearch({ from: '/register' })
   const registerMutation = useLocalRegister()
+  const { data: authMethods, isLoading: isLoadingAuthMethods } = useAuthMethods(search.returnTo)
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -62,6 +64,12 @@ export function RegisterPage() {
   const [formError, setFormError] = useState<string | null>(null)
 
   const returnTo = search.returnTo && search.returnTo.startsWith('/') ? search.returnTo : '/dashboard'
+  const localRegisterMethod = authMethods?.find((method) =>
+    method.methodType === 'PASSWORD' && method.registrationEnabled)
+  const hasLocalRegistration = Boolean(localRegisterMethod)
+  const hasOAuthMethod = isLoadingAuthMethods
+    || (authMethods ?? []).some((method) => method.methodType === 'OAUTH_REDIRECT')
+  const defaultRegisterTab = hasLocalRegistration ? 'local' : 'oauth'
 
   function validateUsername(value: string) {
     const trimmed = value.trim()
@@ -174,13 +182,16 @@ export function RegisterPage() {
           <CardDescription>{t('register.subtitle')}</CardDescription>
         </CardHeader>
         <CardContent>
-          <Tabs defaultValue="local" className="space-y-6">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="local">{t('register.tabLocal')}</TabsTrigger>
-              <TabsTrigger value="oauth">{t('register.tabOAuth')}</TabsTrigger>
-            </TabsList>
+          <Tabs key={defaultRegisterTab} defaultValue={defaultRegisterTab} className="space-y-6">
+            {hasLocalRegistration && hasOAuthMethod ? (
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="local">{t('register.tabLocal')}</TabsTrigger>
+                <TabsTrigger value="oauth">{t('register.tabOAuth')}</TabsTrigger>
+              </TabsList>
+            ) : null}
 
-            <TabsContent value="local">
+            {hasLocalRegistration ? (
+              <TabsContent value="local">
               <form className="space-y-4" onSubmit={handleSubmit}>
                 <div className="space-y-2">
                   <label className="text-sm font-medium" htmlFor="register-username">{t('register.username')}</label>
@@ -267,14 +278,25 @@ export function RegisterPage() {
                   </Link>
                 </p>
               </form>
-            </TabsContent>
+              </TabsContent>
+            ) : null}
 
-            <TabsContent value="oauth" className="space-y-4">
+            {hasOAuthMethod ? (
+              <TabsContent value="oauth" className="space-y-4">
               <p className="text-sm text-muted-foreground">
                 {t('register.oauthHint')}
               </p>
               <LoginButton returnTo={returnTo} />
-            </TabsContent>
+              </TabsContent>
+            ) : null}
+            {!hasLocalRegistration && !hasOAuthMethod ? (
+              <div className="space-y-4 text-center">
+                <p className="text-sm text-muted-foreground">{t('register.disabled')}</p>
+                <Link to="/login" search={{ returnTo }} className={buttonVariants({ variant: 'outline', className: 'w-full' })}>
+                  {t('register.login')}
+                </Link>
+              </div>
+            ) : null}
           </Tabs>
         </CardContent>
       </Card>

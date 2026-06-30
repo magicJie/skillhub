@@ -94,6 +94,12 @@ spring:
 
 skillhub:
   auth:
+    methods:
+      password-enabled: ${SKILLHUB_AUTH_METHODS_PASSWORD_ENABLED:true}
+      password-admin-entry-only: ${SKILLHUB_AUTH_METHODS_PASSWORD_ADMIN_ENTRY_ONLY:false}
+      registration-enabled: ${SKILLHUB_AUTH_METHODS_REGISTRATION_ENABLED:true}
+      oauth-enabled-providers: ${SKILLHUB_AUTH_METHODS_OAUTH_ENABLED_PROVIDERS:}
+      primary-method: ${SKILLHUB_AUTH_METHODS_PRIMARY_METHOD:}
     mock:
       enabled: ${SKILLHUB_AUTH_MOCK_ENABLED:false}
     direct:

@@ -21,17 +21,26 @@ export function LoginPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const search = useSearch({ from: '/login' })
-  const loginMutation = usePasswordLogin()
   const directAuthConfig = getDirectAuthRuntimeConfig()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<{ username?: string, password?: string }>({})
   const isChinese = i18n.resolvedLanguage?.split('-')[0] === 'zh'
-  const { data: authMethods } = useAuthMethods(search.returnTo)
+  const adminEntry = Boolean(search.admin)
+  const loginMutation = usePasswordLogin(adminEntry)
+  const { data: authMethods, isLoading: isLoadingAuthMethods } = useAuthMethods(search.returnTo, adminEntry)
 
   const returnTo = search.returnTo && search.returnTo.startsWith('/') ? search.returnTo : '/dashboard'
   const disabledMessage = search.reason === 'accountDisabled' ? t('apiError.auth.accountDisabled') : null
+  const passwordMethod = (authMethods ?? []).find((method) => method.methodType === 'PASSWORD')
+  const primaryOAuthMethod = (authMethods ?? []).find((method) =>
+    method.methodType === 'OAUTH_REDIRECT' && method.primary)
+  const hasPasswordMethod = Boolean(passwordMethod)
+  const hasOAuthMethod = isLoadingAuthMethods
+    || (authMethods ?? []).some((method) => method.methodType === 'OAUTH_REDIRECT')
+  const canSelfRegister = Boolean(passwordMethod?.registrationEnabled)
+  const defaultLoginTab = primaryOAuthMethod || !hasPasswordMethod ? 'oauth' : 'password'
   const directMethod = directAuthConfig.provider
     ? authMethods?.find((method) =>
       method.methodType === 'DIRECT_PASSWORD' && method.provider === directAuthConfig.provider)
@@ -88,13 +97,16 @@ export function LoginPage() {
               onAuthenticated={() => navigate({ to: returnTo })}
             />
 
-            <Tabs defaultValue="password" className="space-y-6">
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="password">{t('login.tabPassword')}</TabsTrigger>
-                <TabsTrigger value="oauth">{t('login.tabOAuth')}</TabsTrigger>
-              </TabsList>
+            <Tabs key={defaultLoginTab} defaultValue={defaultLoginTab} className="space-y-6">
+              {hasPasswordMethod && hasOAuthMethod ? (
+                <TabsList className="grid w-full grid-cols-2">
+                  <TabsTrigger value="password">{t('login.tabPassword')}</TabsTrigger>
+                  <TabsTrigger value="oauth">{t('login.tabOAuth')}</TabsTrigger>
+                </TabsList>
+              ) : null}
 
-              <TabsContent value="password">
+              {hasPasswordMethod ? (
+                <TabsContent value="password">
                 <form className="space-y-4" onSubmit={handleSubmit}>
                   {directAuthConfig.enabled ? (
                     <p className="text-sm text-muted-foreground">
@@ -165,26 +177,31 @@ export function LoginPage() {
                       {t('login.forgotPassword')}
                     </Link>
                   </p>
-                  <p className="text-center text-sm text-muted-foreground">
-                    {t('login.noAccount')}
-                    {' '}
-                    <Link
-                      to="/register"
-                      search={{ returnTo }}
-                      className="font-medium text-primary hover:underline"
-                    >
-                      {t('login.register')}
-                    </Link>
-                  </p>
+                  {canSelfRegister ? (
+                    <p className="text-center text-sm text-muted-foreground">
+                      {t('login.noAccount')}
+                      {' '}
+                      <Link
+                        to="/register"
+                        search={{ returnTo }}
+                        className="font-medium text-primary hover:underline"
+                      >
+                        {t('login.register')}
+                      </Link>
+                    </p>
+                  ) : null}
                 </form>
-              </TabsContent>
+                </TabsContent>
+              ) : null}
 
-              <TabsContent value="oauth" className="space-y-4">
+              {hasOAuthMethod ? (
+                <TabsContent value="oauth" className="space-y-4">
                 <p className="text-sm text-muted-foreground">
                   {t('login.oauthHint')}
                 </p>
-                <LoginButton returnTo={returnTo} />
-              </TabsContent>
+                <LoginButton returnTo={returnTo} adminEntry={adminEntry} />
+                </TabsContent>
+              ) : null}
             </Tabs>
           </div>
         </div>
