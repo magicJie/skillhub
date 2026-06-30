@@ -29,7 +29,10 @@ deploy/k8s/
     │   ├── postgres-statefulset.yaml
     │   └── redis-statefulset.yaml
     │
-    └── external/                  # 外部数据库
+    ├── external/                  # 外部数据库
+    │   └── kustomization.yaml
+    │
+    └── local.example/             # 本地部署覆盖示例（私有仓库/域名/端口）
         └── kustomization.yaml
 ```
 
@@ -65,6 +68,18 @@ cp secret.yaml.example secret.yaml
 | skill-scanner-llm-api-key | LLM API 密钥 | 否 |
 
 ### 3. 选择部署方式
+
+仓库中的基础清单使用公开默认镜像和通用 Service/Ingress 配置。私有镜像仓库、内部域名、
+特定 tag、Service `externalIPs`、非默认 Service 端口等部署环境配置应通过本地 overlay
+覆盖，不要直接提交真实环境配置：
+
+```bash
+cp -R overlays/local.example overlays/local
+# 编辑 overlays/local/kustomization.yaml，将 registry.example.com 替换为你的私有仓库
+kubectl apply -k overlays/local/
+```
+
+`overlays/local/` 已被 `.gitignore` 忽略；仓库只提交 `local.example/` 作为模板。
 
 **方式一：完整部署（包含 PostgreSQL + Redis）**
 
@@ -235,6 +250,8 @@ skillhub-storage-s3-secret-key: your-secret-key
 
 ## 镜像说明
 
+默认镜像如下：
+
 | 组件 | 镜像 |
 |---|---|
 | 后端服务 | ghcr.io/iflytek/skillhub-server:latest |
@@ -242,6 +259,22 @@ skillhub-storage-s3-secret-key: your-secret-key
 | 扫描器 | ghcr.io/iflytek/skillhub-scanner:latest |
 | PostgreSQL | postgres:16-alpine |
 | Redis | redis:7-alpine |
+
+私有仓库部署时，通过 overlay 的 `images` 字段覆盖：
+
+```yaml
+images:
+  - name: ghcr.io/iflytek/skillhub-server
+    newName: registry.example.com/team/iflytek/skillhub-server
+    newTag: latest
+```
+
+其中 `name` 必须匹配基础清单中的原始镜像名，`newName` 是替换后的镜像仓库地址，
+`newTag` 是替换后的标签。可以用以下命令确认最终渲染结果：
+
+```bash
+kubectl kustomize overlays/local/
+```
 
 ## 默认管理员
 
@@ -269,10 +302,10 @@ kubectl describe node <node-name>
 如果镜像私有，需要创建拉取凭证：
 
 ```bash
-kubectl create secret docker-registry ghcr-secret \
-  --docker-server=ghcr.io \
-  --docker-username=<GitHub用户名> \
-  --docker-password=<GitHub Token> \
+kubectl create secret docker-registry registry-secret \
+  --docker-server=registry.example.com \
+  --docker-username=<仓库用户名> \
+  --docker-password=<仓库密码/Token> \
   -n skillhub
 ```
 

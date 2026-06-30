@@ -86,3 +86,6 @@ CLAUDE.md
 
 # Local config file
 .mcp.json
+
+# k8s local deployment overlays
+deploy/k8s/overlays/local/

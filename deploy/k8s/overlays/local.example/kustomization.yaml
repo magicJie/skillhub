@@ -1,0 +1,86 @@
+# Example local deployment overlay.
+# Copy this directory to deploy/k8s/overlays/local/ and replace the registry,
+# tags, hosts, ports, external IPs, and pull-secret settings for your cluster.
+# The local/ directory is intentionally ignored by git.
+
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: skillhub
+
+resources:
+  # Use ../external instead if your cluster provides PostgreSQL and Redis.
+  - ../with-infra
+
+images:
+  - name: ghcr.io/iflytek/skillhub-server
+    newName: registry.example.com/team/iflytek/skillhub-server
+    newTag: latest
+  - name: ghcr.io/iflytek/skillhub-web
+    newName: registry.example.com/team/iflytek/skillhub-web
+    newTag: latest
+  - name: ghcr.io/iflytek/skillhub-scanner
+    newName: registry.example.com/team/iflytek/skillhub-scanner
+    newTag: latest
+  - name: postgres
+    newName: registry.example.com/library/postgres
+    newTag: 16-alpine
+  - name: redis
+    newName: registry.example.com/library/redis
+    newTag: 7-alpine
+
+patches:
+  - target:
+      kind: Ingress
+      name: skillhub
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: skillhub.internal.example.com
+      - op: replace
+        path: /spec/rules/0/http/paths/1/backend/service/port/number
+        value: 8311
+      - op: add
+        path: /spec/tls
+        value:
+          - hosts:
+              - skillhub.internal.example.com
+            secretName: skillhub-internal-tls
+  - target:
+      kind: Service
+      name: skillhub-web
+    patch: |-
+      - op: add
+        path: /spec/externalIPs
+        value:
+          - 192.0.2.10
+      - op: replace
+        path: /spec/ports/0/port
+        value: 8311
+  - target:
+      kind: Deployment
+      name: skillhub-web
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: skillhub-web
+      spec:
+        template:
+          spec:
+            containers:
+              - name: web
+                env:
+                  - name: SKILLHUB_PUBLIC_BASE_URL
+                    value: https://skillhub.internal.example.com
+  - target:
+      kind: ConfigMap
+      name: skillhub-config
+    patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: skillhub-config
+      data:
+        keycloak-redirect-uri: https://skillhub.internal.example.com/login/oauth2/code/keycloak
+        keycloak-issuer-uri: https://keycloak.internal.example.com/realms/skillhub
