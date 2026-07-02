@@ -23,6 +23,26 @@ spec:
               value: http://skillhub-server:8080
             - name: SKILLHUB_PUBLIC_BASE_URL
               value: https://skillhub.example.com
+            - name: SKILLHUB_CLI_PACKAGE_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: skillhub-cli-package-name
+            - name: SKILLHUB_NPM_REGISTRY_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: skillhub-npm-registry-url
+            - name: SKILLHUB_WEB_CLI_PACKAGE_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: skillhub-cli-package-name
+            - name: SKILLHUB_WEB_NPM_REGISTRY_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: skillhub-npm-registry-url
           ports:
             - containerPort: 80
               name: http

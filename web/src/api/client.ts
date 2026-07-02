@@ -58,6 +58,8 @@ export const WEB_API_PREFIX = '/api/web'
 type RuntimeConfig = {
   apiBaseUrl?: string
   appBaseUrl?: string
+  cliPackageName?: string
+  npmRegistryUrl?: string
   authDirectEnabled?: string
   authDirectProvider?: string
   authSessionBootstrapEnabled?: string

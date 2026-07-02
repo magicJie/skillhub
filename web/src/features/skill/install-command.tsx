@@ -25,8 +25,55 @@ export function getBaseUrl(): string {
 }
 
 export function buildSkillhubInstallCommand(namespace: string, slug: string, baseUrl: string): string {
+  return buildSkillhubInstallCommandWithPackage(namespace, slug, baseUrl, getCliPackageName(), getNpmRegistryUrl())
+}
+
+export function buildSkillhubInstallCommandWithPackage(
+  namespace: string,
+  slug: string,
+  baseUrl: string,
+  cliPackageName: string,
+  npmRegistryUrl: string,
+): string {
   const namespaceArg = namespace === 'global' ? '' : ` --namespace ${namespace}`
-  return `npx @astron-team/skillhub@latest install ${slug}${namespaceArg} --registry ${baseUrl}`
+  const npmRegistryArg = getNpmRegistryArg(cliPackageName, npmRegistryUrl)
+  const npmRegistryPrefix = npmRegistryArg ? `${npmRegistryArg} ` : ''
+  return `npx ${npmRegistryPrefix}${cliPackageName}@latest install ${slug}${namespaceArg} --registry ${baseUrl}`
+}
+
+function getCliPackageName(): string {
+  if (typeof window === 'undefined') {
+    return '@bestmes/skillhub'
+  }
+  return window.__SKILLHUB_RUNTIME_CONFIG__?.cliPackageName || '@bestmes/skillhub'
+}
+
+function getNpmRegistryUrl(): string {
+  if (typeof window === 'undefined') {
+    return 'https://registry.npmjs.org'
+  }
+  return window.__SKILLHUB_RUNTIME_CONFIG__?.npmRegistryUrl || 'https://registry.npmjs.org'
+}
+
+function trimTrailingSlash(value: string): string {
+  return value.replace(/\/+$/, '')
+}
+
+function getNpmRegistryArg(packageName: string, registryUrl: string): string {
+  const normalizedRegistryUrl = registryUrl.trim()
+  if (!normalizedRegistryUrl) {
+    return ''
+  }
+  const scope = getPackageScope(packageName)
+  return scope ? `--${scope}:registry=${normalizedRegistryUrl}` : `--registry ${trimTrailingSlash(normalizedRegistryUrl)}`
+}
+
+function getPackageScope(packageName: string): string {
+  if (!packageName.startsWith('@')) {
+    return ''
+  }
+  const slashIndex = packageName.indexOf('/')
+  return slashIndex > 1 ? packageName.slice(0, slashIndex) : ''
 }
 
 interface CommandBlockProps {

@@ -84,3 +84,5 @@ patches:
       data:
         keycloak-redirect-uri: https://skillhub.internal.example.com/login/oauth2/code/keycloak
         keycloak-issuer-uri: https://keycloak.internal.example.com/realms/skillhub
+        skillhub-cli-package-name: "@your-company/skillhub"
+        skillhub-npm-registry-url: https://registry.npmjs.org

@@ -1,6 +1,6 @@
 {
-  "name": "@astron-team/skillhub",
-  "version": "0.1.7",
+  "name": "@bestmes/skillhub",
+  "version": "0.1.8",
   "description": "Manage and install skills for AI coding agents",
   "keywords": [
     "skillhub",
@@ -9,13 +9,13 @@
     "skills",
     "cli"
   ],
-  "homepage": "https://github.com/iflytek/skillhub#readme",
+  "homepage": "https://github.com/magicJie/skillhub#readme",
   "bugs": {
-    "url": "https://github.com/iflytek/skillhub/issues"
+    "url": "https://github.com/magicJie/skillhub/issues"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/iflytek/skillhub.git",
+    "url": "git+https://github.com/magicJie/skillhub.git",
     "directory": "cli"
   },
   "license": "Apache-2.0",
@@ -23,7 +23,7 @@
   "type": "module",
   "packageManager": "bun@1.3.13",
   "bin": {
-    "skillhub": "./dist/index.js"
+    "skillhub": "dist/index.js"
   },
   "files": [
     "dist",

@@ -38,6 +38,10 @@ export default defineConfig({
         target: 'http://localhost:8080',
         changeOrigin: true,
       },
+      '/registry/skill.md': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+      },
     },
   },
 })

@@ -6,13 +6,13 @@ SkillHub CLI is the official command-line tool for SkillHub, designed for search
 
 ```bash
 # Install globally via npm
-npm install -g @astron-team/skillhub
+npm install -g @bestmes/skillhub
 
 # Or run directly with npx
-npx @astron-team/skillhub@latest version
+npx @bestmes/skillhub@latest version
 
 # Or install globally via Bun
-bun add -g @astron-team/skillhub
+bun add -g @bestmes/skillhub
 ```
 
 ## 🚀 Quick Start
@@ -392,9 +392,9 @@ skillhub doctor
 ## 📚 Documentation
 
 - [SkillHub Homepage](https://skill.xfyun.cn)
-- [GitHub Repository](https://github.com/iflytek/skillhub)
-- [CLI Documentation](https://github.com/iflytek/skillhub/blob/main/docs/skillhub/en/guide/cli.md)
-- [Issue Tracker](https://github.com/iflytek/skillhub/issues)
+- [GitHub Repository](https://github.com/magicJie/skillhub)
+- [CLI Documentation](https://github.com/magicJie/skillhub/blob/main/docs/skillhub/en/guide/cli.md)
+- [Issue Tracker](https://github.com/magicJie/skillhub/issues)
 
 ## 📄 License
 

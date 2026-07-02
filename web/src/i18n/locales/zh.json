@@ -106,13 +106,13 @@
         "human": "我是 Human"
       },
       "agent": {
-        "description": "发送提示词给你的 Agent，以设置SkillHub Registry",
-        "command": "阅读 https://www.example.com/registry/skill.md，并按照说明完成 SkillHub Skills Registry 的配置",
-        "commandTemplate": "阅读 {{url}}，并按照说明完成 SkillHub Skills Registry 的配置"
+        "description": "发送提示词给你的 Agent，引导安装公司定制的 SkillHub 包",
+        "command": "阅读 https://www.example.com/registry/skill.md，并按照说明安装公司定制的 SkillHub 包、完成 SkillHub Skills Registry 配置",
+        "commandTemplate": "阅读 {{url}}，并按照说明安装公司定制的 SkillHub 包、完成 SkillHub Skills Registry 配置"
       },
       "human": {
         "description": "安装 SkillHub CLI 到本地，后续可运行 skillhub install 安装技能",
-        "command": "npm i -g @astron-team/skillhub"
+        "command": "npm i -g @bestmes/skillhub --registry https://registry.npmjs.org"
       },
       "steps": {
         "configureEnv": {

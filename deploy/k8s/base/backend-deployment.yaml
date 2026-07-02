@@ -209,6 +209,28 @@ spec:
                   name: skillhub-secret
                   key: skillhub-download-anon-cookie-secret
 
+            # Registry skill / CLI package metadata
+            - name: SKILLHUB_CLI_PACKAGE_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: skillhub-cli-package-name
+            - name: SKILLHUB_NPM_REGISTRY_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: skillhub-npm-registry-url
+            - name: SKILLHUB_REGISTRY_SKILL_CLI_PACKAGE_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: skillhub-cli-package-name
+            - name: SKILLHUB_REGISTRY_SKILL_NPM_REGISTRY_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: skillhub-npm-registry-url
+
             # Keycloak OIDC
             - name: SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_CLIENT_ID
               valueFrom:

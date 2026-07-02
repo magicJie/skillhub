@@ -42,16 +42,15 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
+    location = /registry/skill.md {
+        proxy_pass ${SKILLHUB_API_UPSTREAM};
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
     location /assets/ {
         expires 1y;
         add_header Cache-Control "public, immutable";
-    }
-
-    location = /registry/skill.md {
-        default_type text/plain;
-        add_header Content-Disposition "inline";
-        add_header X-Content-Type-Options "nosniff";
-        try_files $uri =404;
     }
 
     location = /runtime-config.js {

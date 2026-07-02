@@ -37,6 +37,33 @@ function getAppBaseUrl(): string {
   return `${window.location.protocol}//${window.location.host}`
 }
 
+function getCliInstallCommand(): string {
+  if (typeof window === 'undefined') {
+    return 'npm i -g @bestmes/skillhub --@bestmes:registry https://registry.npmjs.org'
+  }
+  const runtimeConfig = window.__SKILLHUB_RUNTIME_CONFIG__
+  const cliPackageName = runtimeConfig?.cliPackageName || '@bestmes/skillhub'
+  const npmRegistryUrl = (runtimeConfig?.npmRegistryUrl || 'https://registry.npmjs.org').trim()
+  const npmRegistryArg = getNpmRegistryArg(cliPackageName, npmRegistryUrl)
+  return `npm i -g ${cliPackageName}${npmRegistryArg ? ` ${npmRegistryArg}` : ''}`
+}
+
+function getNpmRegistryArg(packageName: string, registryUrl: string): string {
+  if (!registryUrl) {
+    return ''
+  }
+  const scope = getPackageScope(packageName)
+  return scope ? `--${scope}:registry=${registryUrl}` : `--registry ${registryUrl}`
+}
+
+function getPackageScope(packageName: string): string {
+  if (!packageName.startsWith('@')) {
+    return ''
+  }
+  const slashIndex = packageName.indexOf('/')
+  return slashIndex > 1 ? packageName.slice(0, slashIndex) : ''
+}
+
 function CompactCopyButton({ text }: { text: string }) {
   const { t } = useTranslation()
   const [copied, copy] = useCopyToClipboard()
@@ -69,6 +96,7 @@ export function LandingQuickStartSection() {
   const { t } = useTranslation()
   const [activeTab, setActiveTab] = useState<LandingQuickStartTabId>('agent')
   const baseUrl = useMemo(() => getAppBaseUrl(), [])
+  const cliInstallCommand = useMemo(() => getCliInstallCommand(), [])
 
   // Build dynamic agent command with actual registry URL
   const agentCommand = t('landing.quickStart.agent.commandTemplate', {
@@ -87,7 +115,7 @@ export function LandingQuickStartSection() {
       id: 'human',
       label: t('landing.quickStart.tabs.human'),
       description: t('landing.quickStart.human.description'),
-      command: t('landing.quickStart.human.command'),
+      command: cliInstallCommand,
     },
   ]
 

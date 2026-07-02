@@ -112,6 +112,13 @@ skillhub:
       email-from-name: ${SKILLHUB_AUTH_PASSWORD_RESET_FROM_NAME:SkillHub}
   public:
     base-url: ${SKILLHUB_PUBLIC_BASE_URL:}
+  registry:
+    skill:
+      name: ${SKILLHUB_REGISTRY_SKILL_NAME:skillhub-registry}
+      description: ${SKILLHUB_REGISTRY_SKILL_DESCRIPTION:Use this when you need to search, inspect, install, or publish agent skills against a SkillHub registry. Use the native `skillhub` CLI for registry operations.}
+      public-base-url: ${SKILLHUB_REGISTRY_SKILL_PUBLIC_BASE_URL:${SKILLHUB_PUBLIC_BASE_URL:https://skills.lan.bsjtech.net}}
+      cli-package-name: ${SKILLHUB_REGISTRY_SKILL_CLI_PACKAGE_NAME:${SKILLHUB_CLI_PACKAGE_NAME:@bestmes/skillhub}}
+      npm-registry-url: ${SKILLHUB_REGISTRY_SKILL_NPM_REGISTRY_URL:${SKILLHUB_NPM_REGISTRY_URL:https://registry.npmjs.org}}
   access-policy:
     mode: OPEN
   storage:

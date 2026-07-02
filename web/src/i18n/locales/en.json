@@ -106,13 +106,13 @@
         "human": "I am Human"
       },
       "agent": {
-        "description": "Send a prompt to your Agent to set up the SkillHub Registry",
-        "command": "Read https://www.example.com/registry/skill.md and follow the instructions to setup SkillHub Skills Registry",
-        "commandTemplate": "Read {{url}} and follow the instructions to setup SkillHub Skills Registry"
+        "description": "Send a prompt to your Agent to install the company-customized SkillHub package",
+        "command": "Read https://www.example.com/registry/skill.md and follow the instructions to install the company-customized SkillHub package and set up SkillHub Skills Registry",
+        "commandTemplate": "Read {{url}} and follow the instructions to install the company-customized SkillHub package and set up SkillHub Skills Registry"
       },
       "human": {
         "description": "Install the SkillHub CLI locally to run skillhub install for skills.",
-        "command": "npm i -g @astron-team/skillhub"
+        "command": "npm i -g @bestmes/skillhub --registry https://registry.npmjs.org"
       },
       "steps": {
         "configureEnv": {
