@@ -7,12 +7,18 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.oidc.IdTokenClaimNames;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.oauth2.core.oidc.OidcUserInfo;
+import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -99,6 +105,46 @@ class OAuth2LoginHandlersTest {
         handler.onAuthenticationSuccess(request, response, authentication);
 
         assertThat(response.getRedirectedUrl()).isEqualTo("/dashboard");
+    }
+
+    @Test
+    void successHandler_attachesOidcPrincipalStoredInUserInfo() throws Exception {
+        OAuthLoginFlowService oauthLoginFlowService = mock(OAuthLoginFlowService.class);
+        OAuth2LoginSuccessHandler handler = new OAuth2LoginSuccessHandler(
+                new com.iflytek.skillhub.auth.session.PlatformSessionService(),
+                oauthLoginFlowService
+        );
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        HttpSession session = request.getSession(true);
+        var principal = new com.iflytek.skillhub.auth.rbac.PlatformPrincipal(
+                "user-oidc", "OIDC User", "oidc@example.com", null, "keycloak", Set.of("USER")
+        );
+        Instant issuedAt = Instant.parse("2026-04-24T00:00:00Z");
+        var idToken = new OidcIdToken(
+                "id-token",
+                issuedAt,
+                issuedAt.plusSeconds(300),
+                Map.of(IdTokenClaimNames.SUB, "keycloak-sub")
+        );
+        var oidcUser = new DefaultOidcUser(
+                List.of(new SimpleGrantedAuthority("OIDC_USER")),
+                idToken,
+                new OidcUserInfo(Map.of("platformPrincipal", principal)),
+                IdTokenClaimNames.SUB
+        );
+        Authentication authentication = new UsernamePasswordAuthenticationToken(oidcUser, null, oidcUser.getAuthorities());
+        org.mockito.Mockito.when(oauthLoginFlowService.consumeReturnTo(org.mockito.ArgumentMatchers.any()))
+                .thenReturn(null);
+
+        handler.onAuthenticationSuccess(request, response, authentication);
+
+        SecurityContext securityContext = (SecurityContext) session.getAttribute(
+                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY
+        );
+        assertThat(session.getAttribute("platformPrincipal")).isEqualTo(principal);
+        assertThat(securityContext).isNotNull();
+        assertThat(securityContext.getAuthentication().getPrincipal()).isEqualTo(principal);
     }
 
     @Test

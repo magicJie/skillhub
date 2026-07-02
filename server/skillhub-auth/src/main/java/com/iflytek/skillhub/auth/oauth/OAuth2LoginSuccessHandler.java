@@ -3,6 +3,7 @@ package com.iflytek.skillhub.auth.oauth;
 import java.io.IOException;
 
 import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
 import org.springframework.stereotype.Component;
@@ -39,7 +40,7 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
                                          Authentication authentication) throws IOException, ServletException {
         if (authentication.getPrincipal() instanceof OAuth2User oAuth2User) {
-            PlatformPrincipal principal = (PlatformPrincipal) oAuth2User.getAttributes().get("platformPrincipal");
+            PlatformPrincipal principal = resolvePlatformPrincipal(oAuth2User);
             if (principal != null) {
                 platformSessionService.attachToAuthenticatedSession(principal, authentication, request);
             }
@@ -52,5 +53,19 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
             return;
         }
         super.onAuthenticationSuccess(request, response, authentication);
+    }
+
+    private PlatformPrincipal resolvePlatformPrincipal(OAuth2User user) {
+        Object attributePrincipal = user.getAttributes().get("platformPrincipal");
+        if (attributePrincipal instanceof PlatformPrincipal principal) {
+            return principal;
+        }
+        if (user instanceof OidcUser oidcUser && oidcUser.getUserInfo() != null) {
+            Object userInfoPrincipal = oidcUser.getUserInfo().getClaim("platformPrincipal");
+            if (userInfoPrincipal instanceof PlatformPrincipal principal) {
+                return principal;
+            }
+        }
+        return null;
     }
 }

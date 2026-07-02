@@ -59,6 +59,21 @@ class RouteSecurityPolicyRegistryTest {
     }
 
     @Test
+    void authorizationPolicies_shouldPermitOAuthLoginEndpoints() {
+        boolean authorizationEndpoint = registry.authorizationPolicies().stream()
+                .anyMatch(policy -> policy.method() == null
+                        && "/oauth2/authorization/**".equals(policy.pattern())
+                        && policy.accessLevel() == RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL);
+        boolean callbackEndpoint = registry.authorizationPolicies().stream()
+                .anyMatch(policy -> policy.method() == null
+                        && "/login/oauth2/code/**".equals(policy.pattern())
+                        && policy.accessLevel() == RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL);
+
+        assertTrue(authorizationEndpoint);
+        assertTrue(callbackEndpoint);
+    }
+
+    @Test
     void authorizationPolicies_shouldRequireAuthenticationForNamespaceDiscovery() {
         boolean matchedV1 = registry.authorizationPolicies().stream()
                 .anyMatch(policy -> policy.method() == HttpMethod.GET
