@@ -272,6 +272,11 @@ spec:
                 configMapKeyRef:
                   name: skillhub-config
                   key: keycloak-issuer-uri
+            - name: SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_KEYCLOAK_USER_NAME_ATTRIBUTE
+              valueFrom:
+                configMapKeyRef:
+                  name: skillhub-config
+                  key: keycloak-user-name-attribute
 
           volumeMounts:
             - name: skillhub-storage

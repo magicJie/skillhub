@@ -38,7 +38,7 @@ data:
 
   # Session 配置
   # HTTP 环境设为 false，HTTPS 环境设为 true
-  session-cookie-secure: "false"
+  session-cookie-secure: "true"
 
   # 登录方式配置
   auth-methods-password-enabled: "true"
@@ -56,6 +56,7 @@ data:
   keycloak-scope: openid,profile,email
   keycloak-client-name: Keycloak
   keycloak-issuer-uri: https://keycloak.example.com/realms/skillhub
+  keycloak-user-name-attribute: preferred_username
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

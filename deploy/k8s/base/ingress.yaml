@@ -17,6 +17,20 @@ spec:
                 name: skillhub-server
                 port:
                   number: 8080
+          - path: /oauth2
+            pathType: Prefix
+            backend:
+              service:
+                name: skillhub-server
+                port:
+                  number: 8080
+          - path: /login/oauth2
+            pathType: Prefix
+            backend:
+              service:
+                name: skillhub-server
+                port:
+                  number: 8080
           - path: /
             pathType: Prefix
             backend:

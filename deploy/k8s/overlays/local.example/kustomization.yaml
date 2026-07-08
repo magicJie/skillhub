@@ -38,7 +38,7 @@ patches:
         path: /spec/rules/0/host
         value: skillhub.internal.example.com
       - op: replace
-        path: /spec/rules/0/http/paths/1/backend/service/port/number
+        path: /spec/rules/0/http/paths/3/backend/service/port/number
         value: 8311
       - op: add
         path: /spec/tls
