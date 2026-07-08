@@ -76,6 +76,8 @@ spring:
             token-uri: ${OAUTH2_GITLAB_BASE_URI:https://gitlab.com}/oauth/token
             user-info-uri: ${OAUTH2_GITLAB_BASE_URI:https://gitlab.com}/api/v4/user
             user-name-attribute: username
+          keycloak:
+            user-name-attribute: ${OAUTH2_KEYCLOAK_USER_NAME_ATTRIBUTE:preferred_username}
   servlet:
     multipart:
       max-file-size: 100MB

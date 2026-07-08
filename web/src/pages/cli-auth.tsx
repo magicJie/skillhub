@@ -106,7 +106,7 @@ export function CliAuthPage() {
     tokenApi
       .createToken({
         name: label,
-        scopes: ['skill:read', 'skill:publish'],
+        scopes: ['skill:read', 'skill:publish', 'skill:delete'],
       })
       .then((response) => {
         setToken(response.token)
