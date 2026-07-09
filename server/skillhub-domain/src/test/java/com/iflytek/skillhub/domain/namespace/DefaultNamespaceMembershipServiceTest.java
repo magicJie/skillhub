@@ -60,18 +60,30 @@ class DefaultNamespaceMembershipServiceTest {
 
     @Test
     void ensureMember_keepsExistingMembership() throws Exception {
-        Namespace global = new Namespace("global", "Global", "system");
-        setNamespaceId(global, 1L);
-        NamespaceMember existing = new NamespaceMember(1L, "usr_1", NamespaceRole.ADMIN);
+        Namespace teamNs = new Namespace("my-team", "My Team", "system");
+        setNamespaceId(teamNs, 7L);
+        NamespaceMember existing = new NamespaceMember(7L, "usr_1", NamespaceRole.ADMIN);
 
         when(platformSettingRepository.findById(DefaultNamespaceMembershipService.SETTING_KEY))
-                .thenReturn(Optional.empty());
-        when(namespaceRepository.findBySlug("global")).thenReturn(Optional.of(global));
-        when(namespaceMemberRepository.findByNamespaceIdAndUserId(1L, "usr_1")).thenReturn(Optional.of(existing));
+                .thenReturn(Optional.of(new PlatformSetting(
+                        DefaultNamespaceMembershipService.SETTING_KEY, "my-team")));
+        when(namespaceRepository.findBySlug("my-team")).thenReturn(Optional.of(teamNs));
+        when(namespaceMemberRepository.findByNamespaceIdAndUserId(7L, "usr_1")).thenReturn(Optional.of(existing));
 
         service.ensureMember("usr_1");
 
         verify(namespaceMemberRepository, never()).save(any());
+    }
+
+    @Test
+    void ensureMember_skipsEnrollmentWhenNoDefaultConfigured() {
+        when(platformSettingRepository.findById(DefaultNamespaceMembershipService.SETTING_KEY))
+                .thenReturn(Optional.empty());
+
+        service.ensureMember("usr_1");
+
+        verify(namespaceMemberRepository, never()).save(any());
+        verify(namespaceRepository, never()).findBySlug(any());
     }
 
     @Test
@@ -80,24 +92,33 @@ class DefaultNamespaceMembershipServiceTest {
                 .thenReturn(Optional.of(new PlatformSetting(
                         DefaultNamespaceMembershipService.SETTING_KEY, "my-team")));
 
-        assertThat(service.resolveDefaultSlug()).isEqualTo("my-team");
+        assertThat(service.resolveDefaultSlug()).contains("my-team");
     }
 
     @Test
-    void resolveDefaultSlug_fallsBackToGlobalWhenSettingMissing() {
+    void resolveDefaultSlug_returnsEmptyWhenSettingMissing() {
         when(platformSettingRepository.findById(DefaultNamespaceMembershipService.SETTING_KEY))
                 .thenReturn(Optional.empty());
 
-        assertThat(service.resolveDefaultSlug()).isEqualTo("global");
+        assertThat(service.resolveDefaultSlug()).isEmpty();
     }
 
     @Test
-    void resolveDefaultSlug_fallsBackToGlobalWhenBlank() {
+    void resolveDefaultSlug_returnsEmptyWhenBlank() {
         when(platformSettingRepository.findById(DefaultNamespaceMembershipService.SETTING_KEY))
                 .thenReturn(Optional.of(new PlatformSetting(
                         DefaultNamespaceMembershipService.SETTING_KEY, "   ")));
 
-        assertThat(service.resolveDefaultSlug()).isEqualTo("global");
+        assertThat(service.resolveDefaultSlug()).isEmpty();
+    }
+
+    @Test
+    void resolveDefaultSlug_returnsEmptyWhenSetToGlobal() {
+        when(platformSettingRepository.findById(DefaultNamespaceMembershipService.SETTING_KEY))
+                .thenReturn(Optional.of(new PlatformSetting(
+                        DefaultNamespaceMembershipService.SETTING_KEY, "global")));
+
+        assertThat(service.resolveDefaultSlug()).isEmpty();
     }
 
     private void setNamespaceId(Namespace namespace, Long id) throws Exception {

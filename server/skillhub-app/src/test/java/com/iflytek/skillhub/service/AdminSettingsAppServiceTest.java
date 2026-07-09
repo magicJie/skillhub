@@ -19,6 +19,7 @@ import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.namespace.NamespaceStatus;
+import com.iflytek.skillhub.domain.namespace.NamespaceType;
 import com.iflytek.skillhub.domain.setting.PlatformSetting;
 import com.iflytek.skillhub.domain.setting.PlatformSettingRepository;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
@@ -61,24 +62,34 @@ class AdminSettingsAppServiceTest {
 
     @Test
     void getDefaultNamespace_returnsResolvedNamespace() throws Exception {
-        Namespace global = newNamespace("global", "Global", 1L);
+        Namespace team = newNamespace("my-team", "My Team", 2L, NamespaceType.TEAM);
         when(platformSettingRepository.findById(DefaultNamespaceMembershipService.SETTING_KEY))
-                .thenReturn(Optional.empty());
-        when(namespaceRepository.findBySlug("global")).thenReturn(Optional.of(global));
+                .thenReturn(Optional.of(new PlatformSetting(
+                        DefaultNamespaceMembershipService.SETTING_KEY, "my-team")));
+        when(namespaceRepository.findBySlug("my-team")).thenReturn(Optional.of(team));
 
         var response = service.getDefaultNamespace();
 
-        assertThat(response.slug()).isEqualTo("global");
+        assertThat(response.slug()).isEqualTo("my-team");
         assertThat(response.status()).isEqualTo(NamespaceStatus.ACTIVE);
     }
 
     @Test
+    void getDefaultNamespace_throwsWhenNotConfigured() {
+        when(platformSettingRepository.findById(DefaultNamespaceMembershipService.SETTING_KEY))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getDefaultNamespace())
+                .isInstanceOf(DomainBadRequestException.class);
+    }
+
+    @Test
     void updateDefaultNamespace_validatesNamespaceExistsAndPersistsSetting() throws Exception {
-        Namespace team = newNamespace("my-team", "My Team", 2L);
+        Namespace team = newNamespace("my-team", "My Team", 2L, NamespaceType.TEAM);
         when(namespaceRepository.findBySlug("my-team")).thenReturn(Optional.of(team));
         when(platformSettingRepository.findById(DefaultNamespaceMembershipService.SETTING_KEY))
                 .thenReturn(Optional.of(new PlatformSetting(
-                        DefaultNamespaceMembershipService.SETTING_KEY, "global")));
+                        DefaultNamespaceMembershipService.SETTING_KEY, "old-team")));
 
         var response = service.updateDefaultNamespace(" my-team ", "admin-1", null);
 
@@ -90,7 +101,7 @@ class AdminSettingsAppServiceTest {
 
     @Test
     void updateDefaultNamespace_createsSettingWhenAbsent() throws Exception {
-        Namespace team = newNamespace("my-team", "My Team", 2L);
+        Namespace team = newNamespace("my-team", "My Team", 2L, NamespaceType.TEAM);
         when(namespaceRepository.findBySlug("my-team")).thenReturn(Optional.of(team));
         when(platformSettingRepository.findById(DefaultNamespaceMembershipService.SETTING_KEY))
                 .thenReturn(Optional.empty());
@@ -103,7 +114,7 @@ class AdminSettingsAppServiceTest {
 
     @Test
     void updateDefaultNamespace_rejectsFrozenNamespace() throws Exception {
-        Namespace frozen = newNamespace("frozen-team", "Frozen", 3L);
+        Namespace frozen = newNamespace("frozen-team", "Frozen", 3L, NamespaceType.TEAM);
         frozen.setStatus(NamespaceStatus.FROZEN);
         when(namespaceRepository.findBySlug("frozen-team")).thenReturn(Optional.of(frozen));
 
@@ -122,8 +133,34 @@ class AdminSettingsAppServiceTest {
     }
 
     @Test
+    void updateDefaultNamespace_rejectsGlobalNamespace() throws Exception {
+        Namespace global = newNamespace("global", "Global", 1L, NamespaceType.GLOBAL);
+        when(namespaceRepository.findBySlug("global")).thenReturn(Optional.of(global));
+
+        assertThatThrownBy(() -> service.updateDefaultNamespace("global", "admin-1", null))
+                .isInstanceOf(DomainBadRequestException.class);
+
+        verify(platformSettingRepository, never()).save(any());
+    }
+
+    @Test
+    void listEligibleNamespaces_excludesGlobalNamespace() {
+        Namespace global = new Namespace("global", "Global", "system");
+        global.setType(NamespaceType.GLOBAL);
+        Namespace team = new Namespace("my-team", "My Team", "system");
+        team.setType(NamespaceType.TEAM);
+        when(namespaceRepository.findByStatus(eq(NamespaceStatus.ACTIVE), any()))
+                .thenReturn(new PageImpl<>(List.of(global, team), PageRequest.of(0, 200), 2));
+
+        var result = service.listEligibleNamespaces();
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).slug()).isEqualTo("my-team");
+    }
+
+    @Test
     void backfill_assignsMissingMembersAndReportsCounts() throws Exception {
-        Namespace team = newNamespace("my-team", "My Team", 2L);
+        Namespace team = newNamespace("my-team", "My Team", 2L, NamespaceType.TEAM);
         when(platformSettingRepository.findById(DefaultNamespaceMembershipService.SETTING_KEY))
                 .thenReturn(Optional.of(new PlatformSetting(
                         DefaultNamespaceMembershipService.SETTING_KEY, "my-team")));
@@ -147,8 +184,18 @@ class AdminSettingsAppServiceTest {
                 eq("PLATFORM_SETTING"), eq(null), eq(null), eq(null), eq(null), any());
     }
 
-    private Namespace newNamespace(String slug, String displayName, Long id) throws Exception {
+    @Test
+    void backfill_throwsWhenNotConfigured() {
+        when(platformSettingRepository.findById(DefaultNamespaceMembershipService.SETTING_KEY))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.backfill("admin-1", null))
+                .isInstanceOf(DomainBadRequestException.class);
+    }
+
+    private Namespace newNamespace(String slug, String displayName, Long id, NamespaceType type) throws Exception {
         Namespace ns = new Namespace(slug, displayName, "system");
+        ns.setType(type);
         Field field = Namespace.class.getDeclaredField("id");
         field.setAccessible(true);
         field.set(ns, id);

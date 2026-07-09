@@ -22,7 +22,7 @@ import type { DefaultNamespaceBackfillResult } from '@/api/types'
 
 export function AdminSettingsPage() {
   const { t } = useTranslation()
-  const { data: setting, isLoading } = useDefaultNamespaceSetting()
+  const { data: setting, isLoading, error: settingError } = useDefaultNamespaceSetting()
   const { data: namespaces } = useEligibleNamespaces()
   const updateMutation = useUpdateDefaultNamespace()
   const backfillMutation = useBackfillDefaultNamespace()
@@ -136,7 +136,7 @@ export function AdminSettingsPage() {
               </option>
               {(namespaces ?? []).map((ns) => (
                 <option key={ns.slug} value={ns.slug}>
-                  {ns.slug === 'global' ? '@global' : `@${ns.slug}`} — {ns.displayName}
+                  @{ns.slug} — {ns.displayName}
                 </option>
               ))}
             </select>
@@ -147,9 +147,13 @@ export function AdminSettingsPage() {
           <div className="flex items-center gap-3 rounded-md bg-muted/50 px-4 py-3">
             <span className="text-sm text-muted-foreground">{t('adminSettings.currentLabel')}:</span>
             <span className="font-mono text-sm font-semibold">
-              {setting.slug === 'global' ? '@global' : `@${setting.slug}`}
+              @{setting.slug}
             </span>
             {statusBadge(setting.status)}
+          </div>
+        ) : settingError ? (
+          <div className="rounded-md bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
+            {t('adminSettings.notConfigured')}
           </div>
         ) : null}
 

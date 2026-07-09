@@ -8,6 +8,7 @@ import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.namespace.NamespaceStatus;
+import com.iflytek.skillhub.domain.namespace.NamespaceType;
 import com.iflytek.skillhub.domain.setting.PlatformSetting;
 import com.iflytek.skillhub.domain.setting.PlatformSettingRepository;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
@@ -26,6 +27,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Administrative platform settings: manages the default namespace assigned to
@@ -60,7 +62,9 @@ public class AdminSettingsAppService {
 
     @Transactional(readOnly = true)
     public DefaultNamespaceSettingResponse getDefaultNamespace() {
-        String slug = defaultNamespaceMembershipService.resolveDefaultSlug();
+        String slug = defaultNamespaceMembershipService.resolveDefaultSlug()
+                .orElseThrow(() -> new DomainBadRequestException(
+                        "error.admin.settings.defaultNamespace.notConfigured"));
         Namespace namespace = namespaceRepository.findBySlug(slug)
                 .orElseThrow(() -> new DomainBadRequestException(
                         "error.admin.settings.defaultNamespace.notFound", slug));
@@ -68,13 +72,16 @@ public class AdminSettingsAppService {
     }
 
     /**
-     * Lists all active namespaces eligible to be configured as the default.
+     * Lists all active team namespaces eligible to be configured as the default.
+     * The built-in global namespace is excluded because it is immutable and not
+     * meant to be used as a default membership target.
      */
     @Transactional(readOnly = true)
     public List<NamespaceResponse> listEligibleNamespaces() {
         return namespaceRepository.findByStatus(NamespaceStatus.ACTIVE,
                         PageRequest.of(0, 200, Sort.by(Sort.Direction.ASC, "slug")))
                 .stream()
+                .filter(ns -> ns.getType() != NamespaceType.GLOBAL)
                 .map(NamespaceResponse::from)
                 .toList();
     }
@@ -91,8 +98,12 @@ public class AdminSettingsAppService {
             throw new DomainBadRequestException(
                     "error.admin.settings.defaultNamespace.inactive", normalizedSlug);
         }
+        if (namespace.getType() == NamespaceType.GLOBAL) {
+            throw new DomainBadRequestException(
+                    "error.admin.settings.defaultNamespace.globalNotAllowed", normalizedSlug);
+        }
 
-        String previousSlug = defaultNamespaceMembershipService.resolveDefaultSlug();
+        String previousSlug = defaultNamespaceMembershipService.resolveDefaultSlug().orElse(null);
         PlatformSetting setting = platformSettingRepository
                 .findById(DefaultNamespaceMembershipService.SETTING_KEY)
                 .orElseGet(() -> new PlatformSetting(
@@ -109,11 +120,13 @@ public class AdminSettingsAppService {
 
     @Transactional
     public DefaultNamespaceBackfillResponse backfill(String userId, AuditRequestContext auditContext) {
-        Namespace namespace = namespaceRepository
-                .findBySlug(defaultNamespaceMembershipService.resolveDefaultSlug())
+        String slug = defaultNamespaceMembershipService.resolveDefaultSlug()
                 .orElseThrow(() -> new DomainBadRequestException(
-                        "error.admin.settings.defaultNamespace.notFound",
-                        defaultNamespaceMembershipService.resolveDefaultSlug()));
+                        "error.admin.settings.defaultNamespace.notConfigured"));
+        Namespace namespace = namespaceRepository
+                .findBySlug(slug)
+                .orElseThrow(() -> new DomainBadRequestException(
+                        "error.admin.settings.defaultNamespace.notFound", slug));
 
         int totalProcessed = 0;
         int createdCount = 0;
