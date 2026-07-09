@@ -16,7 +16,7 @@ import com.iflytek.skillhub.auth.oauth.AccountPendingException;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.auth.repository.IdentityBindingRepository;
 import com.iflytek.skillhub.auth.repository.UserRoleBindingRepository;
-import com.iflytek.skillhub.domain.namespace.GlobalNamespaceMembershipService;
+import com.iflytek.skillhub.domain.namespace.DefaultNamespaceMembershipService;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import com.iflytek.skillhub.domain.user.UserStatus;
@@ -44,13 +44,13 @@ class IdentityBindingServiceTest {
     private UserRoleBindingRepository roleBindingRepo;
 
     @Mock
-    private GlobalNamespaceMembershipService globalNamespaceMembershipService;
+    private DefaultNamespaceMembershipService defaultNamespaceMembershipService;
 
     private IdentityBindingService service;
 
     @BeforeEach
     void setUp() {
-        service = new IdentityBindingService(bindingRepo, userRepo, roleBindingRepo, globalNamespaceMembershipService);
+        service = new IdentityBindingService(bindingRepo, userRepo, roleBindingRepo, defaultNamespaceMembershipService);
     }
 
     @Test
@@ -71,7 +71,7 @@ class IdentityBindingServiceTest {
 
         ArgumentCaptor<UserAccount> userCaptor = ArgumentCaptor.forClass(UserAccount.class);
         verify(userRepo).save(userCaptor.capture());
-        verify(globalNamespaceMembershipService).ensureMember(userCaptor.getValue().getId());
+        verify(defaultNamespaceMembershipService).ensureMember(userCaptor.getValue().getId());
         verify(bindingRepo).save(any(IdentityBinding.class));
         assertThat(principal.displayName()).isEqualTo("alice");
         assertThat(principal.oauthProvider()).isEqualTo("github");
@@ -93,7 +93,7 @@ class IdentityBindingServiceTest {
         assertThatThrownBy(() -> service.bindOrCreate(claims, UserStatus.PENDING))
                 .isInstanceOf(AccountPendingException.class);
 
-        verify(globalNamespaceMembershipService, never()).ensureMember(any());
+        verify(defaultNamespaceMembershipService, never()).ensureMember(any());
     }
 
     @Test

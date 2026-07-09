@@ -136,6 +136,11 @@ const AdminLabelsPage = createRoleProtectedRouteComponent(
   'AdminLabelsPage',
   ['SUPER_ADMIN'],
 )
+const AdminSettingsPage = createRoleProtectedRouteComponent(
+  () => import('@/pages/admin/settings'),
+  'AdminSettingsPage',
+  ['SUPER_ADMIN'],
+)
 
 function DefaultNotFound() {
   return (
@@ -431,6 +436,13 @@ const adminLabelsRoute = createRoute({
   component: AdminLabelsPage,
 })
 
+const adminSettingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'admin/settings',
+  beforeLoad: requireAuth,
+  component: AdminSettingsPage,
+})
+
 const routeTree = rootRoute.addChildren([
   landingRoute,
   skillsRoute,
@@ -467,6 +479,7 @@ const routeTree = rootRoute.addChildren([
   adminUsersRoute,
   adminAuditLogRoute,
   adminLabelsRoute,
+  adminSettingsRoute,
 ])
 
 export const router = createRouter({

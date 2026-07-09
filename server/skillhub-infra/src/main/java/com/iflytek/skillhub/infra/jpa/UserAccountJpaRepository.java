@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.util.StringUtils;
 
 /**
  * JPA-backed user-account repository that provides filtered admin search over account records.
@@ -19,18 +20,26 @@ public interface UserAccountJpaRepository
         extends JpaRepository<UserAccount, String>, JpaSpecificationExecutor<UserAccount>, UserAccountRepository {
 
     @Override
+    default Page<UserAccount> search(String keyword, UserStatus status, Pageable pageable) {
+        if (!StringUtils.hasText(keyword)) {
+            return status == null ? findAll(pageable) : findByStatus(status, pageable);
+        }
+        return searchByKeyword(keyword.trim(), status, pageable);
+    }
+
+    Page<UserAccount> findByStatus(UserStatus status, Pageable pageable);
+
     @Query("""
         SELECT u
         FROM UserAccount u
         WHERE (:status IS NULL OR u.status = :status)
           AND (
-            :keyword IS NULL
-            OR lower(u.displayName) LIKE lower(concat('%', :keyword, '%'))
+            lower(u.displayName) LIKE lower(concat('%', :keyword, '%'))
             OR lower(coalesce(u.email, '')) LIKE lower(concat('%', :keyword, '%'))
             OR lower(u.id) LIKE lower(concat('%', :keyword, '%'))
           )
         """)
-    Page<UserAccount> search(@Param("keyword") String keyword,
-                             @Param("status") UserStatus status,
-                             Pageable pageable);
+    Page<UserAccount> searchByKeyword(@Param("keyword") String keyword,
+                                      @Param("status") UserStatus status,
+                                      Pageable pageable);
 }

@@ -4,6 +4,7 @@ import com.iflytek.skillhub.auth.entity.Role;
 import com.iflytek.skillhub.auth.entity.UserRoleBinding;
 import com.iflytek.skillhub.auth.repository.RoleRepository;
 import com.iflytek.skillhub.auth.repository.UserRoleBindingRepository;
+import com.iflytek.skillhub.domain.namespace.DefaultNamespaceMembershipService;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
@@ -42,16 +43,19 @@ public class AdminUserAppService {
     private final UserAccountRepository userAccountRepository;
     private final UserRoleBindingRepository userRoleBindingRepository;
     private final RoleRepository roleRepository;
+    private final DefaultNamespaceMembershipService defaultNamespaceMembershipService;
 
     public AdminUserAppService(
             AdminUserSearchRepository adminUserSearchRepository,
             UserAccountRepository userAccountRepository,
             UserRoleBindingRepository userRoleBindingRepository,
-            RoleRepository roleRepository) {
+            RoleRepository roleRepository,
+            DefaultNamespaceMembershipService defaultNamespaceMembershipService) {
         this.adminUserSearchRepository = adminUserSearchRepository;
         this.userAccountRepository = userAccountRepository;
         this.userRoleBindingRepository = userRoleBindingRepository;
         this.roleRepository = roleRepository;
+        this.defaultNamespaceMembershipService = defaultNamespaceMembershipService;
     }
 
     @Transactional(readOnly = true)
@@ -102,9 +106,13 @@ public class AdminUserAppService {
     @Transactional
     public AdminUserMutationResponse updateUserStatus(String userId, String status) {
         UserAccount user = loadUser(userId);
+        UserStatus previousStatus = user.getStatus();
         UserStatus nextStatus = parseManageableStatus(status);
         user.setStatus(nextStatus);
         userAccountRepository.save(user);
+        if (previousStatus != UserStatus.ACTIVE && nextStatus == UserStatus.ACTIVE) {
+            defaultNamespaceMembershipService.ensureMember(userId);
+        }
         return new AdminUserMutationResponse(user.getId(), null, nextStatus.name());
     }
 

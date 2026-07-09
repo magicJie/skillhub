@@ -41,6 +41,8 @@ import type {
   LabelDefinition,
   LabelItem,
   BatchMemberResponse,
+  DefaultNamespaceSetting,
+  DefaultNamespaceBackfillResult,
 } from './types'
 import { ApiError } from '@/shared/lib/api-error'
 import i18n from '@/i18n/config'
@@ -1306,6 +1308,29 @@ export const adminApi = {
       method: 'POST',
       headers: getCsrfHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ comment }),
+    })
+  },
+
+  async getDefaultNamespace(): Promise<DefaultNamespaceSetting> {
+    return fetchJson<DefaultNamespaceSetting>('/api/v1/admin/settings/default-namespace')
+  },
+
+  async listEligibleNamespaces(): Promise<Namespace[]> {
+    return fetchJson<Namespace[]>('/api/v1/admin/settings/default-namespace/eligible-namespaces')
+  },
+
+  async updateDefaultNamespace(slug: string): Promise<DefaultNamespaceSetting> {
+    return fetchJson<DefaultNamespaceSetting>('/api/v1/admin/settings/default-namespace', {
+      method: 'PUT',
+      headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ slug }),
+    })
+  },
+
+  async backfillDefaultNamespace(): Promise<DefaultNamespaceBackfillResult> {
+    return fetchJson<DefaultNamespaceBackfillResult>('/api/v1/admin/settings/default-namespace/backfill', {
+      method: 'POST',
+      headers: await ensureCsrfHeaders(),
     })
   },
 }

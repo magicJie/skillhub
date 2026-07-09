@@ -474,6 +474,21 @@ export interface AdminUser {
   createdAt: string
 }
 
+export interface DefaultNamespaceSetting {
+  slug: string
+  displayName: string
+  status: 'ACTIVE' | 'FROZEN' | 'ARCHIVED' | string
+  type: 'GLOBAL' | 'TEAM' | string
+  description?: string
+  updatedAt: string
+}
+
+export interface DefaultNamespaceBackfillResult {
+  totalProcessed: number
+  createdCount: number
+  existingCount: number
+}
+
 export interface AuditLogItem {
   id: string
   userId?: string

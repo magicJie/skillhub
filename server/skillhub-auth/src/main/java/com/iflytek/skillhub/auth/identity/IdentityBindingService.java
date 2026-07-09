@@ -6,7 +6,7 @@ import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.auth.rbac.PlatformRoleDefaults;
 import com.iflytek.skillhub.auth.repository.IdentityBindingRepository;
 import com.iflytek.skillhub.auth.repository.UserRoleBindingRepository;
-import com.iflytek.skillhub.domain.namespace.GlobalNamespaceMembershipService;
+import com.iflytek.skillhub.domain.namespace.DefaultNamespaceMembershipService;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import com.iflytek.skillhub.domain.user.UserStatus;
@@ -26,16 +26,16 @@ public class IdentityBindingService {
     private final IdentityBindingRepository bindingRepo;
     private final UserAccountRepository userRepo;
     private final UserRoleBindingRepository roleBindingRepo;
-    private final GlobalNamespaceMembershipService globalNamespaceMembershipService;
+    private final DefaultNamespaceMembershipService defaultNamespaceMembershipService;
 
     public IdentityBindingService(IdentityBindingRepository bindingRepo,
                                   UserAccountRepository userRepo,
                                   UserRoleBindingRepository roleBindingRepo,
-                                  GlobalNamespaceMembershipService globalNamespaceMembershipService) {
+                                  DefaultNamespaceMembershipService defaultNamespaceMembershipService) {
         this.bindingRepo = bindingRepo;
         this.userRepo = userRepo;
         this.roleBindingRepo = roleBindingRepo;
-        this.globalNamespaceMembershipService = globalNamespaceMembershipService;
+        this.defaultNamespaceMembershipService = defaultNamespaceMembershipService;
     }
 
     @Transactional
@@ -64,7 +64,7 @@ public class IdentityBindingService {
             user.setStatus(initialStatus);
             user = userRepo.save(user);
             if (initialStatus == UserStatus.ACTIVE) {
-                globalNamespaceMembershipService.ensureMember(user.getId());
+                defaultNamespaceMembershipService.ensureMember(user.getId());
             }
 
             binding = new IdentityBinding(user.getId(), claims.provider(), claims.subject(), claims.providerLogin());
