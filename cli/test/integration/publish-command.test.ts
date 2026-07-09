@@ -198,6 +198,164 @@ describe('publish command — P1', () => {
     expect(registry.received.publish!.namespace).toBe('myteam')
   })
 
+  test('without --namespace, publishes to platform default namespace when caller is a member', async () => {
+    const env = await createTempHome()
+    registry = await startFakeRegistry({
+      token: 'sk_ok',
+      defaultNamespace: 'bsj',
+      myNamespaces: [{ slug: 'bsj', displayName: 'BSJ', role: 'MEMBER' }]
+    })
+    await login(env, registry.url)
+
+    const dir = await makeTempDir(['SKILL.md', '# Demo'])
+    const result = await runCli(['publish', dir, '--registry', registry.url], {
+      HOME: env.home,
+      USERPROFILE: env.home
+    })
+
+    expect(result.exitCode).toBe(0)
+    expect(registry.received.publish!.namespace).toBe('bsj')
+    expect(result.stderr).toContain('bsj')
+  })
+
+  test('without --namespace, falls back to first membership when caller is not in the default namespace', async () => {
+    const env = await createTempHome()
+    registry = await startFakeRegistry({
+      token: 'sk_ok',
+      defaultNamespace: 'other',
+      myNamespaces: [{ slug: 'bsj', displayName: 'BSJ', role: 'MEMBER' }]
+    })
+    await login(env, registry.url)
+
+    const dir = await makeTempDir(['SKILL.md', '# Demo'])
+    const result = await runCli(['publish', dir, '--registry', registry.url], {
+      HOME: env.home,
+      USERPROFILE: env.home
+    })
+
+    expect(result.exitCode).toBe(0)
+    expect(registry.received.publish!.namespace).toBe('bsj')
+  })
+
+  test('without --namespace, falls back to global when caller has no memberships', async () => {
+    const env = await createTempHome()
+    registry = await startFakeRegistry({
+      token: 'sk_ok',
+      defaultNamespace: null,
+      myNamespaces: []
+    })
+    await login(env, registry.url)
+
+    const dir = await makeTempDir(['SKILL.md', '# Demo'])
+    const result = await runCli(['publish', dir, '--registry', registry.url], {
+      HOME: env.home,
+      USERPROFILE: env.home
+    })
+
+    expect(result.exitCode).toBe(0)
+    expect(registry.received.publish!.namespace).toBe('global')
+  })
+
+  test('without --namespace, falls back to global when registry lacks /auth/namespaces (404)', async () => {
+    const env = await createTempHome()
+    let capturedNamespace = ''
+    const server = Bun.serve({
+      port: 0,
+      async fetch(req) {
+        const url = new URL(req.url)
+        if (url.pathname === '/api/cli/v1/auth/whoami') {
+          return Response.json({ code: 0, data: { handle: 'u', displayName: 'U' } })
+        }
+        const publishMatch = url.pathname.match(/^\/api\/cli\/v1\/skills\/([^/]+)\/publish$/)
+        if (publishMatch && req.method === 'POST') {
+          capturedNamespace = publishMatch[1]!
+          await req.formData()
+          return Response.json({
+            code: 0,
+            data: { namespace: capturedNamespace, slug: 'demo', version: '1.0.0', visibility: 'PUBLIC' }
+          })
+        }
+        // /api/cli/v1/auth/namespaces and everything else → 404
+        return Response.json({ code: 404, message: 'not found' }, { status: 404 })
+      }
+    })
+    try {
+      const url = `http://localhost:${server.port}`
+      await login(env, url)
+      const dir = await makeTempDir(['SKILL.md', '# Demo'])
+      const result = await runCli(['publish', dir, '--registry', url], {
+        HOME: env.home,
+        USERPROFILE: env.home
+      })
+
+      expect(result.exitCode).toBe(0)
+      expect(capturedNamespace).toBe('global')
+    } finally {
+      server.stop()
+    }
+  })
+
+  test('without --namespace, falls back to global when registry returns 403 for /auth/namespaces (legacy server)', async () => {
+    const env = await createTempHome()
+    let capturedNamespace = ''
+    const server = Bun.serve({
+      port: 0,
+      async fetch(req) {
+        const url = new URL(req.url)
+        if (url.pathname === '/api/cli/v1/auth/whoami') {
+          return Response.json({ code: 0, data: { handle: 'u', displayName: 'U' } })
+        }
+        const publishMatch = url.pathname.match(/^\/api\/cli\/v1\/skills\/([^/]+)\/publish$/)
+        if (publishMatch && req.method === 'POST') {
+          capturedNamespace = publishMatch[1]!
+          await req.formData()
+          return Response.json({
+            code: 0,
+            data: { namespace: capturedNamespace, slug: 'demo', version: '1.0.0', visibility: 'PUBLIC' }
+          })
+        }
+        // Legacy server rejects unknown API route with 403 (route policy).
+        return Response.json({ code: 403, message: 'forbidden' }, { status: 403 })
+      }
+    })
+    try {
+      const url = `http://localhost:${server.port}`
+      await login(env, url)
+      const dir = await makeTempDir(['SKILL.md', '# Demo'])
+      const result = await runCli(['publish', dir, '--registry', url], {
+        HOME: env.home,
+        USERPROFILE: env.home
+      })
+
+      expect(result.exitCode).toBe(0)
+      expect(capturedNamespace).toBe('global')
+    } finally {
+      server.stop()
+    }
+  })
+
+  test('without --namespace, --json output reflects resolved default namespace', async () => {
+    const env = await createTempHome()
+    registry = await startFakeRegistry({
+      token: 'sk_ok',
+      defaultNamespace: 'bsj',
+      myNamespaces: [{ slug: 'bsj', displayName: 'BSJ', role: 'MEMBER' }]
+    })
+    await login(env, registry.url)
+
+    const dir = await makeTempDir(['SKILL.md', '# Demo'])
+    const result = await runCli(['publish', dir, '--registry', registry.url, '--json'], {
+      HOME: env.home,
+      USERPROFILE: env.home
+    })
+
+    expect(result.exitCode).toBe(0)
+    const json = JSON.parse(result.stdout)
+    expect(json.ok).toBe(true)
+    expect(json.namespace).toBe('bsj')
+    expect(json.detailUrl).toContain('bsj')
+  })
+
   test('--json output has correct shape including detailUrl', async () => {
     const env = await createTempHome()
     registry = await startFakeRegistry({ token: 'sk_ok' })

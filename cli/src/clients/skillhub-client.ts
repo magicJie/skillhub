@@ -7,6 +7,17 @@ export interface WhoAmIResponse {
   email?: string
 }
 
+export interface MyNamespaceItem {
+  slug: string
+  displayName: string
+  role: string | null
+}
+
+export interface MyNamespacesResponse {
+  defaultNamespace: string | null
+  namespaces: MyNamespaceItem[]
+}
+
 export interface SearchItem {
   namespace: string
   slug: string
@@ -61,6 +72,10 @@ export class SkillHubClient {
 
   async whoami(): Promise<WhoAmIResponse> {
     return this.getJson('/auth/whoami')
+  }
+
+  async myNamespaces(): Promise<MyNamespacesResponse> {
+    return this.getJson('/auth/namespaces')
   }
 
   async search(query: string, limit: number): Promise<SearchResponse> {

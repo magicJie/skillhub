@@ -101,6 +101,44 @@ describe('SkillHubClient', () => {
     await err.toHaveProperty('exitCode', EXIT.auth)
   })
 
+  // --- myNamespaces() (P1) ---
+
+  test('myNamespaces() returns default + membership items', async () => {
+    const fetchImpl = (async () => Response.json({
+      data: {
+        defaultNamespace: 'bsj',
+        namespaces: [
+          { slug: 'bsj', displayName: 'BSJ', role: 'MEMBER' },
+          { slug: 'research', displayName: 'Research', role: 'OWNER' }
+        ]
+      }
+    })) as unknown as typeof fetch
+    const client = new SkillHubClient('http://registry.test', 'token', fetchImpl)
+    const result = await client.myNamespaces()
+    expect(result.defaultNamespace).toBe('bsj')
+    expect(result.namespaces).toHaveLength(2)
+    expect(result.namespaces[0]).toEqual({ slug: 'bsj', displayName: 'BSJ', role: 'MEMBER' })
+    expect(result.namespaces[1]).toEqual({ slug: 'research', displayName: 'Research', role: 'OWNER' })
+  })
+
+  test('myNamespaces() tolerates null default and empty list', async () => {
+    const fetchImpl = (async () => Response.json({
+      data: { defaultNamespace: null, namespaces: [] }
+    })) as unknown as typeof fetch
+    const client = new SkillHubClient('http://registry.test', 'token', fetchImpl)
+    const result = await client.myNamespaces()
+    expect(result.defaultNamespace).toBeNull()
+    expect(result.namespaces).toHaveLength(0)
+  })
+
+  test('myNamespaces() throws on 401', async () => {
+    const fetchImpl = (async () => new Response(null, { status: 401 })) as unknown as typeof fetch
+    const client = new SkillHubClient('http://registry.test', 'token', fetchImpl)
+    const err = expect(client.myNamespaces()).rejects
+    await err.toBeInstanceOf(CliError)
+    await err.toHaveProperty('exitCode', EXIT.auth)
+  })
+
   // --- search() (P1) ---
 
   test('search() returns items', async () => {

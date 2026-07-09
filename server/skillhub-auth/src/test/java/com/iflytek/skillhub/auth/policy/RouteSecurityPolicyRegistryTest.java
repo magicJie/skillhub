@@ -83,14 +83,20 @@ class RouteSecurityPolicyRegistryTest {
                 .anyMatch(policy -> policy.method() == HttpMethod.GET
                         && "/api/web/namespaces".equals(policy.pattern())
                         && policy.accessLevel() == RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED);
+        boolean matchedCli = registry.authorizationPolicies().stream()
+                .anyMatch(policy -> policy.method() == HttpMethod.GET
+                        && "/api/cli/v1/auth/namespaces".equals(policy.pattern())
+                        && policy.accessLevel() == RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED);
 
         assertTrue(matchedV1);
         assertTrue(matchedWeb);
+        assertTrue(matchedCli);
     }
 
     @Test
     void apiTokenPolicySupportsNativeCliRoutes() {
         assertTrue(registry.authorizeApiToken("GET", "/api/cli/v1/auth/whoami", Set.of()).allowed());
+        assertTrue(registry.authorizeApiToken("GET", "/api/cli/v1/auth/namespaces", Set.of()).allowed());
         assertTrue(registry.authorizeApiToken("GET", "/api/cli/v1/skills/search", Set.of()).allowed());
         assertTrue(registry.authorizeApiToken("GET", "/api/cli/v1/skills/global/demo/resolve", Set.of()).allowed());
         assertFalse(registry.authorizeApiToken("POST", "/api/cli/v1/skills/global/publish", Set.of()).allowed());

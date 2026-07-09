@@ -122,6 +122,10 @@ export interface CapturedDelete {
 interface FakeRegistryOptions {
   token?: string
   user?: { handle: string; displayName: string; email?: string }
+  /** Platform default namespace slug returned by /auth/namespaces. */
+  defaultNamespace?: string | null
+  /** Caller's namespace memberships returned by /auth/namespaces. */
+  myNamespaces?: Array<{ slug: string; displayName?: string; role?: string | null }>
   searchItems?: Array<{ namespace: string; slug: string; latestVersion: string; summary: string }>
   /** Skills available for resolve / download / delete / publish. */
   skills?: FakeSkill[]
@@ -235,6 +239,25 @@ export async function startFakeRegistry(options: FakeRegistryOptions = {}) {
         return Response.json({
           code: 0,
           data: options.user ?? { handle: 'test-user', displayName: 'Test User', email: 'test@example.com' }
+        })
+      }
+
+      // ------------------------------------------------------------------ //
+      // GET /api/cli/v1/auth/namespaces
+      // ------------------------------------------------------------------ //
+      if (path === '/api/cli/v1/auth/namespaces') {
+        const authErr = checkAuth(req)
+        if (authErr) return authErr
+        return Response.json({
+          code: 0,
+          data: {
+            defaultNamespace: options.defaultNamespace ?? null,
+            namespaces: (options.myNamespaces ?? []).map(n => ({
+              slug: n.slug,
+              displayName: n.displayName ?? n.slug,
+              role: n.role ?? null
+            }))
+          }
         })
       }
 

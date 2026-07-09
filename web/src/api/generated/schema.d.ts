@@ -3268,6 +3268,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cli/v1/auth/namespaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myNamespaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/.well-known/clawhub.json": {
         parameters: {
             query?: never;
@@ -5175,6 +5191,24 @@ export interface components {
             handle?: string;
             displayName?: string;
             email?: string;
+        };
+        ApiResponseCliMyNamespacesResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["CliMyNamespacesResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+        };
+        CliMyNamespacesResponse: {
+            defaultNamespace?: string;
+            namespaces?: components["schemas"]["CliNamespaceItem"][];
+        };
+        CliNamespaceItem: {
+            slug?: string;
+            displayName?: string;
+            role?: string;
         };
         ApiResponseSkillDeleteResponse: {
             /** Format: int32 */
@@ -11049,6 +11083,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseCliWhoAmIResponse"];
+                };
+            };
+        };
+    };
+    myNamespaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseCliMyNamespacesResponse"];
                 };
             };
         };
