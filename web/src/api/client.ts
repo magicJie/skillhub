@@ -43,6 +43,7 @@ import type {
   BatchMemberResponse,
   DefaultNamespaceSetting,
   DefaultNamespaceBackfillResult,
+  PublishReviewSetting,
 } from './types'
 import { ApiError } from '@/shared/lib/api-error'
 import i18n from '@/i18n/config'
@@ -1331,6 +1332,18 @@ export const adminApi = {
     return fetchJson<DefaultNamespaceBackfillResult>('/api/v1/admin/settings/default-namespace/backfill', {
       method: 'POST',
       headers: await ensureCsrfHeaders(),
+    })
+  },
+
+  async getPublishReviewSetting(): Promise<PublishReviewSetting> {
+    return fetchJson<PublishReviewSetting>('/api/v1/admin/settings/publish-review')
+  },
+
+  async updatePublishReviewSetting(reviewRequired: boolean): Promise<PublishReviewSetting> {
+    return fetchJson<PublishReviewSetting>('/api/v1/admin/settings/publish-review', {
+      method: 'PUT',
+      headers: await ensureCsrfHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ reviewRequired }),
     })
   },
 }

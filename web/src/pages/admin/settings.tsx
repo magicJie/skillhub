@@ -17,6 +17,8 @@ import {
   useEligibleNamespaces,
   useUpdateDefaultNamespace,
   useBackfillDefaultNamespace,
+  usePublishReviewSetting,
+  useUpdatePublishReviewSetting,
 } from '@/features/admin/use-admin-settings'
 import type { DefaultNamespaceBackfillResult } from '@/api/types'
 
@@ -26,6 +28,8 @@ export function AdminSettingsPage() {
   const { data: namespaces } = useEligibleNamespaces()
   const updateMutation = useUpdateDefaultNamespace()
   const backfillMutation = useBackfillDefaultNamespace()
+  const { data: publishReviewSetting, isLoading: reviewLoading } = usePublishReviewSetting()
+  const updateReviewMutation = useUpdatePublishReviewSetting()
 
   const [selectedSlug, setSelectedSlug] = useState('')
   const [backfillDialogOpen, setBackfillDialogOpen] = useState(false)
@@ -62,6 +66,24 @@ export function AdminSettingsPage() {
       toast.error(
         t('adminSettings.backfillErrorTitle'),
         error instanceof Error ? error.message : t('adminSettings.backfillErrorTitle'),
+      )
+    }
+  }
+
+  const handleToggleReview = async () => {
+    const next = !publishReviewSetting?.reviewRequired
+    try {
+      await updateReviewMutation.mutateAsync(next)
+      toast.success(
+        t('adminSettings.publishReviewSaveSuccessTitle'),
+        next
+          ? t('adminSettings.publishReviewEnabledDesc')
+          : t('adminSettings.publishReviewDisabledDesc'),
+      )
+    } catch (error) {
+      toast.error(
+        t('adminSettings.publishReviewErrorTitle'),
+        error instanceof Error ? error.message : t('adminSettings.publishReviewErrorTitle'),
       )
     }
   }
@@ -111,6 +133,52 @@ export function AdminSettingsPage() {
         <h1 className="mb-2 text-4xl font-bold font-heading">{t('adminSettings.title')}</h1>
         <p className="text-lg text-muted-foreground">{t('adminSettings.subtitle')}</p>
       </div>
+
+      <Card className="p-6 space-y-4">
+        <div>
+          <h2 className="text-xl font-semibold">{t('adminSettings.publishReviewTitle')}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t('adminSettings.publishReviewDescription')}
+          </p>
+        </div>
+
+        <div className="flex items-center justify-between">
+          <div className="space-y-0.5">
+            <label htmlFor="publish-review-toggle" className="text-sm font-medium cursor-pointer">
+              {t('adminSettings.publishReviewToggleLabel')}
+            </label>
+            <p className="text-xs text-muted-foreground">
+              {publishReviewSetting?.reviewRequired
+                ? t('adminSettings.publishReviewEnabledDesc')
+                : t('adminSettings.publishReviewDisabledDesc')}
+            </p>
+          </div>
+
+          <button
+            id="publish-review-toggle"
+            type="button"
+            role="switch"
+            aria-checked={publishReviewSetting?.reviewRequired ?? false}
+            disabled={reviewLoading || updateReviewMutation.isPending}
+            onClick={handleToggleReview}
+            className={[
+              'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent',
+              'transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2',
+              'focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+              publishReviewSetting?.reviewRequired ? 'bg-primary' : 'bg-input',
+            ].join(' ')}
+          >
+            <span
+              aria-hidden="true"
+              className={[
+                'pointer-events-none inline-block h-5 w-5 rounded-full bg-background shadow-lg',
+                'ring-0 transition duration-200 ease-in-out',
+                publishReviewSetting?.reviewRequired ? 'translate-x-5' : 'translate-x-0',
+              ].join(' ')}
+            />
+          </button>
+        </div>
+      </Card>
 
       <Card className="p-6 space-y-4">
         <div>

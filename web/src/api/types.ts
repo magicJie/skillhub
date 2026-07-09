@@ -489,6 +489,11 @@ export interface DefaultNamespaceBackfillResult {
   existingCount: number
 }
 
+export interface PublishReviewSetting {
+  reviewRequired: boolean
+  updatedAt?: string
+}
+
 export interface AuditLogItem {
   id: string
   userId?: string

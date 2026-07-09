@@ -22,11 +22,13 @@ import com.iflytek.skillhub.domain.namespace.NamespaceStatus;
 import com.iflytek.skillhub.domain.namespace.NamespaceType;
 import com.iflytek.skillhub.domain.setting.PlatformSetting;
 import com.iflytek.skillhub.domain.setting.PlatformSettingRepository;
+import com.iflytek.skillhub.domain.setting.PublishReviewPolicyService;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import com.iflytek.skillhub.domain.user.UserStatus;
 import com.iflytek.skillhub.dto.DefaultNamespaceBackfillResponse;
+import com.iflytek.skillhub.dto.PublishReviewSettingResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -43,6 +45,7 @@ class AdminSettingsAppServiceTest {
     @Mock private NamespaceMemberRepository namespaceMemberRepository;
     @Mock private UserAccountRepository userAccountRepository;
     @Mock private AuditLogService auditLogService;
+    @Mock private PublishReviewPolicyService publishReviewPolicyService;
 
     private DefaultNamespaceMembershipService defaultNamespaceMembershipService;
     private AdminSettingsAppService service;
@@ -57,6 +60,7 @@ class AdminSettingsAppServiceTest {
                 namespaceMemberRepository,
                 userAccountRepository,
                 defaultNamespaceMembershipService,
+                publishReviewPolicyService,
                 auditLogService);
     }
 
@@ -200,5 +204,42 @@ class AdminSettingsAppServiceTest {
         field.setAccessible(true);
         field.set(ns, id);
         return ns;
+    }
+
+    @Test
+    void getPublishReviewSetting_returnsFalseWhenSettingAbsent() {
+        when(platformSettingRepository.findById(PublishReviewPolicyService.SETTING_KEY))
+                .thenReturn(Optional.empty());
+        when(publishReviewPolicyService.isMemberPublishReviewRequired()).thenReturn(false);
+
+        PublishReviewSettingResponse response = service.getPublishReviewSetting();
+
+        assertThat(response.reviewRequired()).isFalse();
+        assertThat(response.updatedAt()).isNull();
+    }
+
+    @Test
+    void getPublishReviewSetting_returnsTrueWhenConfigured() {
+        PlatformSetting setting = new PlatformSetting(PublishReviewPolicyService.SETTING_KEY, "true");
+        when(platformSettingRepository.findById(PublishReviewPolicyService.SETTING_KEY))
+                .thenReturn(Optional.of(setting));
+        when(publishReviewPolicyService.isMemberPublishReviewRequired()).thenReturn(true);
+
+        PublishReviewSettingResponse response = service.getPublishReviewSetting();
+
+        assertThat(response.reviewRequired()).isTrue();
+    }
+
+    @Test
+    void updatePublishReviewSetting_persistsValueAndAudits() {
+        when(platformSettingRepository.findById(PublishReviewPolicyService.SETTING_KEY))
+                .thenReturn(Optional.empty());
+
+        PublishReviewSettingResponse response = service.updatePublishReviewSetting(true, "admin-1", null);
+
+        assertThat(response.reviewRequired()).isTrue();
+        verify(platformSettingRepository).save(any(PlatformSetting.class));
+        verify(auditLogService).record(eq("admin-1"), eq("PLATFORM_SETTING_UPDATE"),
+                eq("PLATFORM_SETTING"), eq(null), eq(null), eq(null), eq(null), any());
     }
 }

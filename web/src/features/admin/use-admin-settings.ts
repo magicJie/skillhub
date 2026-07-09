@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { adminApi } from '@/api/client'
-import type { DefaultNamespaceSetting, DefaultNamespaceBackfillResult, Namespace } from '@/api/types'
+import type { DefaultNamespaceSetting, DefaultNamespaceBackfillResult, Namespace, PublishReviewSetting } from '@/api/types'
 
 async function getDefaultNamespace(): Promise<DefaultNamespaceSetting> {
   return adminApi.getDefaultNamespace()
@@ -16,6 +16,14 @@ async function updateDefaultNamespace(slug: string): Promise<DefaultNamespaceSet
 
 async function backfillDefaultNamespace(): Promise<DefaultNamespaceBackfillResult> {
   return adminApi.backfillDefaultNamespace()
+}
+
+async function getPublishReviewSetting(): Promise<PublishReviewSetting> {
+  return adminApi.getPublishReviewSetting()
+}
+
+async function updatePublishReviewSetting(reviewRequired: boolean): Promise<PublishReviewSetting> {
+  return adminApi.updatePublishReviewSetting(reviewRequired)
 }
 
 export function useDefaultNamespaceSetting() {
@@ -51,6 +59,26 @@ export function useBackfillDefaultNamespace() {
     mutationFn: backfillDefaultNamespace,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['namespaces'] })
+    },
+  })
+}
+
+export function usePublishReviewSetting() {
+  return useQuery({
+    queryKey: ['admin', 'settings', 'publish-review'],
+    queryFn: getPublishReviewSetting,
+  })
+}
+
+export function useUpdatePublishReviewSetting() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: updatePublishReviewSetting,
+    onSuccess: (setting) => {
+      queryClient.setQueryData<PublishReviewSetting>(
+        ['admin', 'settings', 'publish-review'],
+        setting,
+      )
     },
   })
 }

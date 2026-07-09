@@ -8,11 +8,13 @@ import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.namespace.NamespaceStatus;
+import com.iflytek.skillhub.domain.namespace.NamespaceType;
 import com.iflytek.skillhub.domain.namespace.SlugValidator;
 import com.iflytek.skillhub.domain.review.ReviewTaskStatus;
 import com.iflytek.skillhub.domain.review.ReviewTask;
 import com.iflytek.skillhub.domain.review.ReviewTaskRepository;
 import com.iflytek.skillhub.domain.security.SecurityScanService;
+import com.iflytek.skillhub.domain.setting.PublishReviewPolicyService;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.skill.*;
@@ -84,6 +86,7 @@ public class SkillPublishService {
     private final ReviewTaskRepository reviewTaskRepository;
     private final SecurityScanService securityScanService;
     private final SkillStorageDeletionCompensationService compensationService;
+    private final PublishReviewPolicyService publishReviewPolicyService;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
@@ -101,6 +104,7 @@ public class SkillPublishService {
             ReviewTaskRepository reviewTaskRepository,
             SecurityScanService securityScanService,
             SkillStorageDeletionCompensationService compensationService,
+            PublishReviewPolicyService publishReviewPolicyService,
             ApplicationEventPublisher eventPublisher,
             Clock clock) {
         this.namespaceRepository = namespaceRepository;
@@ -116,6 +120,7 @@ public class SkillPublishService {
         this.reviewTaskRepository = reviewTaskRepository;
         this.securityScanService = securityScanService;
         this.compensationService = compensationService;
+        this.publishReviewPolicyService = publishReviewPolicyService;
         this.eventPublisher = eventPublisher;
         this.clock = clock;
     }
@@ -453,6 +458,12 @@ public class SkillPublishService {
         SkillVersion version = new SkillVersion(skill.getId(), metadata.version(), publisherId);
         version.setRequestedVisibility(visibility);
         boolean autoPublish = forceAutoPublish || isSuperAdmin;
+        // 非 global 团队命名空间：普通成员发布受平台设置控制，默认免审核直接发布
+        if (!autoPublish && visibility != SkillVisibility.PRIVATE
+                && namespace.getType() != NamespaceType.GLOBAL
+                && !publishReviewPolicyService.isMemberPublishReviewRequired()) {
+            autoPublish = true;
+        }
         if (autoPublish) {
             version.setStatus(SkillVersionStatus.PUBLISHED);
             version.setPublishedAt(currentTime());

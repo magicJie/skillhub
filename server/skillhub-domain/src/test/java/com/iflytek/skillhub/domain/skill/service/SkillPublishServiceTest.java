@@ -11,6 +11,7 @@ import com.iflytek.skillhub.domain.namespace.NamespaceStatus;
 import com.iflytek.skillhub.domain.security.SecurityScanService;
 import com.iflytek.skillhub.domain.review.ReviewTask;
 import com.iflytek.skillhub.domain.review.ReviewTaskRepository;
+import com.iflytek.skillhub.domain.setting.PublishReviewPolicyService;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.skill.*;
 import com.iflytek.skillhub.domain.skill.metadata.SkillMetadata;
@@ -77,6 +78,8 @@ class SkillPublishServiceTest {
     private ApplicationEventPublisher eventPublisher;
     @Mock
     private SkillStorageDeletionCompensationService compensationService;
+    @Mock
+    private PublishReviewPolicyService publishReviewPolicyService;
 
     private SkillPublishService service;
     private ObjectMapper objectMapper;
@@ -98,10 +101,12 @@ class SkillPublishServiceTest {
                 reviewTaskRepository,
                 securityScanService,
                 compensationService,
+                publishReviewPolicyService,
                 eventPublisher,
                 CLOCK
         );
         lenient().when(securityScanService.isEnabled()).thenReturn(false);
+        lenient().when(publishReviewPolicyService.isMemberPublishReviewRequired()).thenReturn(true);
         lenient().when(skillVersionRepository.findBySkillIdAndStatus(anyLong(), eq(SkillVersionStatus.PENDING_REVIEW)))
                 .thenReturn(List.of());
         lenient().when(reviewTaskRepository.save(any(ReviewTask.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -1515,5 +1520,99 @@ class SkillPublishServiceTest {
 
     private String sha256(byte[] content) throws Exception {
         return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(content));
+    }
+
+    @Test
+    void publishFromEntries_TeamNamespaceMemberAutoPublishesWhenReviewNotRequired() throws Exception {
+        String namespaceSlug = "team-ns";
+        String publisherId = "user-200";
+        String skillMdContent = "---\nname: auto-skill\ndescription: Auto\nversion: 1.0.0\n---\nBody";
+
+        PackageEntry skillMd = new PackageEntry("SKILL.md", skillMdContent.getBytes(), skillMdContent.length(), "text/markdown");
+        List<PackageEntry> entries = List.of(skillMd);
+
+        Namespace namespace = new Namespace(namespaceSlug, "Team NS", "user-1");
+        setId(namespace, 5L);
+        NamespaceMember member = mock(NamespaceMember.class);
+        SkillMetadata metadata = new SkillMetadata("auto-skill", "Auto", "1.0.0", "Body", Map.of());
+
+        Skill skill = new Skill(5L, "auto-skill", publisherId, SkillVisibility.PUBLIC);
+        setId(skill, 5L);
+        when(namespaceRepository.findBySlug(namespaceSlug)).thenReturn(Optional.of(namespace));
+        when(namespaceMemberRepository.findByNamespaceIdAndUserId(any(), eq(publisherId))).thenReturn(Optional.of(member));
+        when(skillPackageValidator.validate(entries)).thenReturn(ValidationResult.pass());
+        when(skillMetadataParser.parse(skillMdContent)).thenReturn(metadata);
+        when(prePublishValidator.validate(any())).thenReturn(ValidationResult.pass());
+        when(skillRepository.findByNamespaceIdAndSlug(any(), eq("auto-skill"))).thenReturn(List.of());
+        when(skillRepository.findByNamespaceIdAndSlugAndOwnerId(any(), eq("auto-skill"), eq(publisherId))).thenReturn(Optional.empty());
+        when(skillRepository.save(any())).thenAnswer(invocation -> {
+            Skill saved = invocation.getArgument(0);
+            setId(saved, 5L);
+            return saved;
+        });
+        when(skillVersionRepository.findBySkillIdAndVersion(any(), eq("1.0.0"))).thenReturn(Optional.empty());
+        when(skillVersionRepository.save(any(SkillVersion.class))).thenAnswer(invocation -> {
+            SkillVersion saved = invocation.getArgument(0);
+            if (saved.getId() == null) {
+                setId(saved, 20L);
+            }
+            return saved;
+        });
+        when(publishReviewPolicyService.isMemberPublishReviewRequired()).thenReturn(false);
+
+        SkillPublishService.PublishResult result = service.publishFromEntries(
+                namespaceSlug, entries, publisherId, SkillVisibility.PUBLIC, Set.of()
+        );
+
+        assertEquals(SkillVersionStatus.PUBLISHED, result.version().getStatus());
+        verify(reviewTaskRepository, never()).save(any(ReviewTask.class));
+        verify(eventPublisher).publishEvent(any(SkillPublishedEvent.class));
+    }
+
+    @Test
+    void publishFromEntries_GlobalNamespaceMemberStillReviewEvenWhenReviewNotRequired() throws Exception {
+        String namespaceSlug = "global";
+        String publisherId = "user-300";
+        String skillMdContent = "---\nname: global-skill\ndescription: Global\nversion: 1.0.0\n---\nBody";
+
+        PackageEntry skillMd = new PackageEntry("SKILL.md", skillMdContent.getBytes(), skillMdContent.length(), "text/markdown");
+        List<PackageEntry> entries = List.of(skillMd);
+
+        Namespace namespace = new Namespace(namespaceSlug, "Global", "system");
+        namespace.setType(com.iflytek.skillhub.domain.namespace.NamespaceType.GLOBAL);
+        setId(namespace, 1L);
+        NamespaceMember member = mock(NamespaceMember.class);
+        SkillMetadata metadata = new SkillMetadata("global-skill", "Global", "1.0.0", "Body", Map.of());
+
+        Skill skill = new Skill(1L, "global-skill", publisherId, SkillVisibility.PUBLIC);
+        setId(skill, 1L);
+        when(namespaceRepository.findBySlug(namespaceSlug)).thenReturn(Optional.of(namespace));
+        when(namespaceMemberRepository.findByNamespaceIdAndUserId(any(), eq(publisherId))).thenReturn(Optional.of(member));
+        when(skillPackageValidator.validate(entries)).thenReturn(ValidationResult.pass());
+        when(skillMetadataParser.parse(skillMdContent)).thenReturn(metadata);
+        when(prePublishValidator.validate(any())).thenReturn(ValidationResult.pass());
+        when(skillRepository.findByNamespaceIdAndSlug(any(), eq("global-skill"))).thenReturn(List.of());
+        when(skillRepository.findByNamespaceIdAndSlugAndOwnerId(any(), eq("global-skill"), eq(publisherId))).thenReturn(Optional.empty());
+        when(skillRepository.save(any())).thenAnswer(invocation -> {
+            Skill saved = invocation.getArgument(0);
+            setId(saved, 1L);
+            return saved;
+        });
+        when(skillVersionRepository.findBySkillIdAndVersion(any(), eq("1.0.0"))).thenReturn(Optional.empty());
+        when(skillVersionRepository.save(any(SkillVersion.class))).thenAnswer(invocation -> {
+            SkillVersion saved = invocation.getArgument(0);
+            if (saved.getId() == null) {
+                setId(saved, 30L);
+            }
+            return saved;
+        });
+
+        SkillPublishService.PublishResult result = service.publishFromEntries(
+                namespaceSlug, entries, publisherId, SkillVisibility.PUBLIC, Set.of()
+        );
+
+        assertEquals(SkillVersionStatus.PENDING_REVIEW, result.version().getStatus());
+        verify(reviewTaskRepository).save(any(ReviewTask.class));
+        verify(eventPublisher, never()).publishEvent(any(SkillPublishedEvent.class));
     }
 }

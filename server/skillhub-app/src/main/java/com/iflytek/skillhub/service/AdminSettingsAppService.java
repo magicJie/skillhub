@@ -11,6 +11,7 @@ import com.iflytek.skillhub.domain.namespace.NamespaceStatus;
 import com.iflytek.skillhub.domain.namespace.NamespaceType;
 import com.iflytek.skillhub.domain.setting.PlatformSetting;
 import com.iflytek.skillhub.domain.setting.PlatformSettingRepository;
+import com.iflytek.skillhub.domain.setting.PublishReviewPolicyService;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
@@ -18,6 +19,7 @@ import com.iflytek.skillhub.domain.user.UserStatus;
 import com.iflytek.skillhub.dto.DefaultNamespaceBackfillResponse;
 import com.iflytek.skillhub.dto.DefaultNamespaceSettingResponse;
 import com.iflytek.skillhub.dto.NamespaceResponse;
+import com.iflytek.skillhub.dto.PublishReviewSettingResponse;
 import org.slf4j.MDC;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -44,6 +46,7 @@ public class AdminSettingsAppService {
     private final NamespaceMemberRepository namespaceMemberRepository;
     private final UserAccountRepository userAccountRepository;
     private final DefaultNamespaceMembershipService defaultNamespaceMembershipService;
+    private final PublishReviewPolicyService publishReviewPolicyService;
     private final AuditLogService auditLogService;
 
     public AdminSettingsAppService(PlatformSettingRepository platformSettingRepository,
@@ -51,12 +54,14 @@ public class AdminSettingsAppService {
                                    NamespaceMemberRepository namespaceMemberRepository,
                                    UserAccountRepository userAccountRepository,
                                    DefaultNamespaceMembershipService defaultNamespaceMembershipService,
+                                   PublishReviewPolicyService publishReviewPolicyService,
                                    AuditLogService auditLogService) {
         this.platformSettingRepository = platformSettingRepository;
         this.namespaceRepository = namespaceRepository;
         this.namespaceMemberRepository = namespaceMemberRepository;
         this.userAccountRepository = userAccountRepository;
         this.defaultNamespaceMembershipService = defaultNamespaceMembershipService;
+        this.publishReviewPolicyService = publishReviewPolicyService;
         this.auditLogService = auditLogService;
     }
 
@@ -170,6 +175,37 @@ public class AdminSettingsAppService {
                 namespace.getDescription(),
                 namespace.getUpdatedAt()
         );
+    }
+
+    @Transactional(readOnly = true)
+    public PublishReviewSettingResponse getPublishReviewSetting() {
+        PlatformSetting setting = platformSettingRepository
+                .findById(PublishReviewPolicyService.SETTING_KEY)
+                .orElse(null);
+        boolean reviewRequired = publishReviewPolicyService.isMemberPublishReviewRequired();
+        return new PublishReviewSettingResponse(
+                reviewRequired,
+                setting != null ? setting.getUpdatedAt() : null);
+    }
+
+    @Transactional
+    public PublishReviewSettingResponse updatePublishReviewSetting(boolean reviewRequired,
+                                                                    String userId,
+                                                                    AuditRequestContext auditContext) {
+        String value = String.valueOf(reviewRequired);
+        PlatformSetting setting = platformSettingRepository
+                .findById(PublishReviewPolicyService.SETTING_KEY)
+                .orElseGet(() -> new PlatformSetting(
+                        PublishReviewPolicyService.SETTING_KEY, value));
+        setting.setValue(value);
+        setting.setUpdatedBy(userId);
+        platformSettingRepository.save(setting);
+
+        recordAudit(userId, auditContext, "PLATFORM_SETTING_UPDATE",
+                "{\"key\":\"" + PublishReviewPolicyService.SETTING_KEY
+                        + "\",\"value\":\"" + value + "\"}");
+
+        return new PublishReviewSettingResponse(reviewRequired, setting.getUpdatedAt());
     }
 
     private void recordAudit(String userId,
