@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '@/features/auth/use-auth'
@@ -23,6 +23,7 @@ import { getMySkillEmptyStateKey, getMySkillFilters, type MySkillFilter } from '
 
 const PAGE_SIZE = 10
 const ALL_NAMESPACES_VALUE = '__all_namespaces__'
+const GLOBAL_NAMESPACE_VALUE = 'global'
 
 /**
  * Dashboard page for skills owned by the current user.
@@ -64,20 +65,20 @@ export function MySkillsPage() {
   const [withdrawTarget, setWithdrawTarget] = useState<{ namespace: string; slug: string; name: string; version: string } | null>(null)
   const [promotionTarget, setPromotionTarget] = useState<{ skillId: number; versionId: number; name: string; version: string } | null>(null)
 
-  const updateSearch = (next: Partial<typeof search>, options?: { replace?: boolean }) => {
+  const updateSearch = useCallback((next: Partial<typeof search>, options?: { replace?: boolean }) => {
     navigate({
       to: '/dashboard/skills',
       search: (prev) => ({ ...prev, ...next }),
       replace: options?.replace,
     })
-  }
+  }, [navigate])
 
   // Push the debounced keyword to the URL (reset page to 0 when search changes)
   useEffect(() => {
     if (debouncedKeyword !== keyword) {
       updateSearch({ q: debouncedKeyword || undefined, page: 0 }, { replace: true })
     }
-  }, [debouncedKeyword])
+  }, [debouncedKeyword, keyword, updateSearch])
 
   // Sync keywordInput when navigating back via returnTo
   useEffect(() => {
@@ -313,11 +314,14 @@ export function MySkillsPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ALL_NAMESPACES_VALUE}>{t('mySkills.namespaceFilterAll')}</SelectItem>
-              {(namespaceOptions ?? []).map((ns: { id: number; slug: string }) => (
-                <SelectItem key={ns.id} value={ns.slug}>
-                  @{ns.slug}
-                </SelectItem>
-              ))}
+              <SelectItem value={GLOBAL_NAMESPACE_VALUE}>@global</SelectItem>
+              {(namespaceOptions ?? [])
+                .filter((ns: { slug: string }) => ns.slug !== GLOBAL_NAMESPACE_VALUE)
+                .map((ns: { id: number; slug: string }) => (
+                  <SelectItem key={ns.id} value={ns.slug}>
+                    @{ns.slug}
+                  </SelectItem>
+                ))}
             </SelectContent>
           </Select>
           {hasActiveSearch ? (

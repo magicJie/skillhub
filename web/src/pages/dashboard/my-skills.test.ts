@@ -6,6 +6,7 @@ const navigateMock = vi.fn()
 const buttonRecords: Array<{ label: string; onClick?: ((event?: { stopPropagation: () => void }) => void) | undefined }> = []
 const useMySkillsMock = vi.fn()
 
+let namespaceOnValueChange: ((value: string) => void) | undefined
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigateMock,
   useLocation: () => ({ pathname: '/dashboard/skills' }),
@@ -38,6 +39,25 @@ vi.mock('@/shared/ui/button', () => ({
     buttonRecords.push({ label, onClick })
     return createElement('button', null, children)
   },
+}))
+
+vi.mock('@/shared/ui/select', () => ({
+  Select: ({
+    children,
+    onValueChange,
+  }: {
+    children: ReactNode
+    onValueChange?: (value: string) => void
+  }) => {
+    namespaceOnValueChange = onValueChange
+    return createElement('div', null, children)
+  },
+  SelectContent: ({ children }: { children: ReactNode }) => createElement('div', null, children),
+  SelectItem: ({ children, value }: { children: ReactNode; value: string }) => (
+    createElement('div', { 'data-value': value }, children)
+  ),
+  SelectTrigger: ({ children }: { children: ReactNode }) => createElement('div', null, children),
+  SelectValue: () => null,
 }))
 
 vi.mock('@/shared/ui/card', () => ({
@@ -114,6 +134,7 @@ describe('MySkillsPage', () => {
   beforeEach(() => {
     navigateMock.mockReset()
     buttonRecords.length = 0
+    namespaceOnValueChange = undefined
     useMySkillsMock.mockReturnValue({
       data: {
         items: [
@@ -135,6 +156,26 @@ describe('MySkillsPage', () => {
       },
       isLoading: false,
     })
+  })
+
+  it('offers the global namespace and applies it to the URL filter', () => {
+    const html = renderToStaticMarkup(createElement(MySkillsPage))
+
+    expect(html).toContain('@global')
+    if (!namespaceOnValueChange) {
+      throw new Error('Missing namespace select handler')
+    }
+
+    namespaceOnValueChange('global')
+
+    const navigateCall = navigateMock.mock.lastCall?.[0] as {
+      to: string
+      search: (previous: Record<string, unknown>) => Record<string, unknown>
+      replace?: boolean
+    }
+    expect(navigateCall.to).toBe('/dashboard/skills')
+    expect(navigateCall.search({ page: 3 })).toEqual({ page: 0, namespace: 'global' })
+    expect(navigateCall.replace).toBeUndefined()
   })
 
   it('navigates to publish page with namespace and visibility when update is clicked', () => {
