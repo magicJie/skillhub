@@ -49,7 +49,7 @@ export function AdminUsersPage() {
   const allStatusFilterValue = '__all_statuses__'
   const roleOptions = [
     { value: 'USER', label: t('adminUsers.roleUser') },
-    { value: 'SKILL_ADMIN', label: t('adminUsers.roleReviewer') },
+    { value: 'SKILL_ADMIN', label: t('adminUsers.roleSkillAdmin') },
     { value: 'USER_ADMIN', label: t('adminUsers.roleUserAdmin') },
     { value: 'AUDITOR', label: t('adminUsers.roleAuditor') },
     { value: 'SUPER_ADMIN', label: t('adminUsers.roleSuperAdmin') },

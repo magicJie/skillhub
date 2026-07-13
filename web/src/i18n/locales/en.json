@@ -589,7 +589,7 @@
     "roleLabel": "Role",
     "selectRole": "Select role",
     "roleUser": "User",
-    "roleReviewer": "Reviewer",
+    "roleSkillAdmin": "Skill Administrator",
     "roleUserAdmin": "User Admin",
     "roleAuditor": "Auditor",
     "roleSuperAdmin": "Super Admin",
