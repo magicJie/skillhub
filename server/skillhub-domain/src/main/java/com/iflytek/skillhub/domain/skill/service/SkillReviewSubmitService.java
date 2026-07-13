@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Service for submitting skill versions for review and confirming private publishes.
@@ -68,14 +69,15 @@ public class SkillReviewSubmitService {
      */
     @Transactional
     public void submitForReview(Long skillId, Long versionId, SkillVisibility targetVisibility,
-                                String actorUserId, Map<Long, NamespaceRole> userNamespaceRoles) {
+                                String actorUserId, Map<Long, NamespaceRole> userNamespaceRoles,
+                                Set<String> platformRoles) {
         Skill skill = skillRepository.findById(skillId)
                 .orElseThrow(() -> new DomainBadRequestException("error.skill.notFound", skillId));
         SkillVersion version = skillVersionRepository.findById(versionId)
                 .orElseThrow(() -> new DomainBadRequestException("error.skill.version.notFound", versionId));
 
         // Validate ownership
-        assertCanManageLifecycle(skill, actorUserId, userNamespaceRoles);
+        assertCanManageLifecycle(skill, actorUserId, userNamespaceRoles, platformRoles);
 
         // Validate version status - support both UPLOADED (new) and DRAFT (legacy)
         if (version.getStatus() != SkillVersionStatus.UPLOADED
@@ -111,14 +113,15 @@ public class SkillReviewSubmitService {
      */
     @Transactional
     public void confirmPublish(Long skillId, Long versionId, String actorUserId,
-                               Map<Long, NamespaceRole> userNamespaceRoles) {
+                               Map<Long, NamespaceRole> userNamespaceRoles,
+                               Set<String> platformRoles) {
         Skill skill = skillRepository.findById(skillId)
                 .orElseThrow(() -> new DomainBadRequestException("error.skill.notFound", skillId));
         SkillVersion version = skillVersionRepository.findById(versionId)
                 .orElseThrow(() -> new DomainBadRequestException("error.skill.version.notFound", versionId));
 
         // Validate ownership
-        assertCanManageLifecycle(skill, actorUserId, userNamespaceRoles);
+        assertCanManageLifecycle(skill, actorUserId, userNamespaceRoles, platformRoles);
 
         // Validate skill visibility is PRIVATE
         if (skill.getVisibility() != SkillVisibility.PRIVATE) {
@@ -147,9 +150,12 @@ public class SkillReviewSubmitService {
         skillRepository.save(skill);
     }
 
-    private void assertCanManageLifecycle(Skill skill, String actorUserId, Map<Long, NamespaceRole> userNamespaceRoles) {
+    private void assertCanManageLifecycle(Skill skill, String actorUserId,
+                                          Map<Long, NamespaceRole> userNamespaceRoles,
+                                          Set<String> platformRoles) {
         NamespaceRole namespaceRole = userNamespaceRoles.get(skill.getNamespaceId());
-        boolean canManage = skill.getOwnerId().equals(actorUserId)
+        boolean canManage = platformRoles.contains("SUPER_ADMIN")
+                || skill.getOwnerId().equals(actorUserId)
                 || namespaceRole == NamespaceRole.ADMIN
                 || namespaceRole == NamespaceRole.OWNER;
         if (!canManage) {

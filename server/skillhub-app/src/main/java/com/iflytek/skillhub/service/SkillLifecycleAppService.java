@@ -7,6 +7,7 @@ import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.review.ReviewService;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.skill.Skill;
+import com.iflytek.skillhub.domain.skill.SkillRepository;
 import com.iflytek.skillhub.domain.skill.SkillVersion;
 import com.iflytek.skillhub.domain.skill.SkillVersionRepository;
 import com.iflytek.skillhub.domain.skill.service.SkillGovernanceService;
@@ -16,7 +17,11 @@ import com.iflytek.skillhub.domain.skill.service.SkillSlugResolutionService;
 import com.iflytek.skillhub.dto.AdminSkillActionRequest;
 import com.iflytek.skillhub.dto.SkillLifecycleMutationResponse;
 import com.iflytek.skillhub.dto.SkillVersionRereleaseRequest;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class SkillLifecycleAppService {
 
     private final NamespaceRepository namespaceRepository;
+    private final SkillRepository skillRepository;
     private final SkillVersionRepository skillVersionRepository;
     private final SkillGovernanceService skillGovernanceService;
     private final ReviewService reviewService;
@@ -37,6 +43,7 @@ public class SkillLifecycleAppService {
     private final SkillSlugResolutionService skillSlugResolutionService;
 
     public SkillLifecycleAppService(NamespaceRepository namespaceRepository,
+                                    SkillRepository skillRepository,
                                     SkillVersionRepository skillVersionRepository,
                                     SkillGovernanceService skillGovernanceService,
                                     ReviewService reviewService,
@@ -45,6 +52,7 @@ public class SkillLifecycleAppService {
                                     AuditLogService auditLogService,
                                     SkillSlugResolutionService skillSlugResolutionService) {
         this.namespaceRepository = namespaceRepository;
+        this.skillRepository = skillRepository;
         this.skillVersionRepository = skillVersionRepository;
         this.skillGovernanceService = skillGovernanceService;
         this.reviewService = reviewService;
@@ -183,15 +191,18 @@ public class SkillLifecycleAppService {
                                                            String targetVisibility,
                                                            String userId,
                                                            Map<Long, NamespaceRole> userNamespaceRoles,
+                                                           Set<String> platformRoles,
                                                            AuditRequestContext auditContext) {
-        Skill skill = findSkill(namespace, slug, userId);
-        SkillVersion skillVersion = findVersion(skill.getId(), version);
+        LifecycleTarget target = findLifecycleTarget(namespace, slug, version, userId, platformRoles);
+        Skill skill = target.skill();
+        SkillVersion skillVersion = target.version();
         skillReviewSubmitService.submitForReview(
                 skill.getId(),
                 skillVersion.getId(),
                 com.iflytek.skillhub.domain.skill.SkillVisibility.valueOf(targetVisibility),
                 userId,
-                normalizeRoles(userNamespaceRoles)
+                normalizeRoles(userNamespaceRoles),
+                normalizePlatformRoles(platformRoles)
         );
         auditLogService.record(
                 userId,
@@ -217,14 +228,17 @@ public class SkillLifecycleAppService {
                                                           String version,
                                                           String userId,
                                                           Map<Long, NamespaceRole> userNamespaceRoles,
+                                                          Set<String> platformRoles,
                                                           AuditRequestContext auditContext) {
-        Skill skill = findSkill(namespace, slug, userId);
-        SkillVersion skillVersion = findVersion(skill.getId(), version);
+        LifecycleTarget target = findLifecycleTarget(namespace, slug, version, userId, platformRoles);
+        Skill skill = target.skill();
+        SkillVersion skillVersion = target.version();
         skillReviewSubmitService.confirmPublish(
                 skill.getId(),
                 skillVersion.getId(),
                 userId,
-                normalizeRoles(userNamespaceRoles)
+                normalizeRoles(userNamespaceRoles),
+                normalizePlatformRoles(platformRoles)
         );
         auditLogService.record(
                 userId,
@@ -244,16 +258,59 @@ public class SkillLifecycleAppService {
         );
     }
 
+    private Set<String> normalizePlatformRoles(Set<String> platformRoles) {
+        return platformRoles != null ? platformRoles : Set.of();
+    }
+
+    private LifecycleTarget findLifecycleTarget(String namespaceSlug,
+                                                String skillSlug,
+                                                String version,
+                                                String currentUserId,
+                                                Set<String> platformRoles) {
+        Set<String> normalizedPlatformRoles = normalizePlatformRoles(platformRoles);
+        if (!normalizedPlatformRoles.contains("SUPER_ADMIN")) {
+            Skill skill = findSkill(namespaceSlug, skillSlug, currentUserId);
+            return new LifecycleTarget(skill, findVersion(skill.getId(), version));
+        }
+
+        Namespace namespace = findNamespace(namespaceSlug);
+        List<LifecycleTarget> matchingTargets = new ArrayList<>();
+        for (Skill candidate : skillRepository.findByNamespaceIdAndSlug(namespace.getId(), skillSlug)) {
+            skillVersionRepository.findBySkillIdAndVersion(candidate.getId(), version)
+                    .ifPresent(skillVersion -> matchingTargets.add(new LifecycleTarget(candidate, skillVersion)));
+        }
+
+        if (matchingTargets.size() == 1) {
+            return matchingTargets.getFirst();
+        }
+        if (matchingTargets.isEmpty()) {
+            throw new DomainBadRequestException("error.skill.notFound", skillSlug);
+        }
+
+        List<LifecycleTarget> ownTargets = matchingTargets.stream()
+                .filter(target -> Objects.equals(currentUserId, target.skill().getOwnerId()))
+                .toList();
+        if (ownTargets.size() == 1) {
+            return ownTargets.getFirst();
+        }
+
+        throw new DomainBadRequestException("error.skill.resolve.ambiguous", skillSlug, version);
+    }
+
     private Skill findSkill(String namespaceSlug, String skillSlug, String currentUserId) {
-        String cleanNamespace = namespaceSlug.startsWith("@") ? namespaceSlug.substring(1) : namespaceSlug;
-        Namespace namespace = namespaceRepository.findBySlug(cleanNamespace)
-                .orElseThrow(() -> new DomainBadRequestException("error.namespace.slug.notFound", cleanNamespace));
+        Namespace namespace = findNamespace(namespaceSlug);
         return skillSlugResolutionService.resolve(
                 namespace.getId(),
                 skillSlug,
                 currentUserId,
                 SkillSlugResolutionService.Preference.CURRENT_USER
         );
+    }
+
+    private Namespace findNamespace(String namespaceSlug) {
+        String cleanNamespace = namespaceSlug.startsWith("@") ? namespaceSlug.substring(1) : namespaceSlug;
+        return namespaceRepository.findBySlug(cleanNamespace)
+                .orElseThrow(() -> new DomainBadRequestException("error.namespace.slug.notFound", cleanNamespace));
     }
 
     private SkillVersion findVersion(Long skillId, String version) {
@@ -263,5 +320,8 @@ public class SkillLifecycleAppService {
 
     private Map<Long, NamespaceRole> normalizeRoles(Map<Long, NamespaceRole> userNamespaceRoles) {
         return userNamespaceRoles != null ? userNamespaceRoles : Map.of();
+    }
+
+    private record LifecycleTarget(Skill skill, SkillVersion version) {
     }
 }

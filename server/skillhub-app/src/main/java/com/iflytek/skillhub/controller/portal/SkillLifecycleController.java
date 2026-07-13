@@ -14,6 +14,7 @@ import com.iflytek.skillhub.service.GovernanceWorkflowAppService;
 import jakarta.validation.Valid;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -127,6 +128,7 @@ public class SkillLifecycleController extends BaseApiController {
                                                                         @Valid @RequestBody SubmitReviewRequest request,
                                                                         @RequestAttribute("userId") String userId,
                                                                         @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
+                                                                        @RequestAttribute(value = "platformRoles", required = false) Set<String> platformRoles,
                                                                         HttpServletRequest httpRequest) {
         return ok("response.success.updated",
                 governanceWorkflowAppService.submitForReview(
@@ -136,6 +138,7 @@ public class SkillLifecycleController extends BaseApiController {
                         request.targetVisibility(),
                         userId,
                         userNsRoles,
+                        platformRoles,
                         AuditRequestContext.from(httpRequest)));
     }
 
@@ -145,6 +148,7 @@ public class SkillLifecycleController extends BaseApiController {
                                                                        @Valid @RequestBody ConfirmPublishRequest request,
                                                                        @RequestAttribute("userId") String userId,
                                                                        @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
+                                                                       @RequestAttribute(value = "platformRoles", required = false) Set<String> platformRoles,
                                                                        HttpServletRequest httpRequest) {
         return ok("response.success.updated",
                 governanceWorkflowAppService.confirmPublish(
@@ -153,6 +157,7 @@ public class SkillLifecycleController extends BaseApiController {
                         request.version(),
                         userId,
                         userNsRoles,
+                        platformRoles,
                         AuditRequestContext.from(httpRequest)));
     }
 }

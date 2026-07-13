@@ -19,6 +19,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import java.time.Clock;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -79,7 +80,7 @@ class SkillReviewSubmitServiceTest {
             Map<Long, NamespaceRole> roles = Map.of();
 
             // When
-            service.submitForReview(skillId, versionId, SkillVisibility.PUBLIC, userId, roles);
+            service.submitForReview(skillId, versionId, SkillVisibility.PUBLIC, userId, roles, Set.of());
 
             // Then
             assertEquals(SkillVersionStatus.PENDING_REVIEW, version.getStatus());
@@ -106,7 +107,7 @@ class SkillReviewSubmitServiceTest {
             Map<Long, NamespaceRole> roles = Map.of();
 
             // When
-            service.submitForReview(skillId, versionId, SkillVisibility.PUBLIC, userId, roles);
+            service.submitForReview(skillId, versionId, SkillVisibility.PUBLIC, userId, roles, Set.of());
 
             // Then
             assertEquals(SkillVersionStatus.PENDING_REVIEW, version.getStatus());
@@ -130,7 +131,7 @@ class SkillReviewSubmitServiceTest {
 
             // When/Then
             assertThrows(DomainBadRequestException.class,
-                    () -> service.submitForReview(skillId, versionId, SkillVisibility.PUBLIC, userId, Map.of()));
+                    () -> service.submitForReview(skillId, versionId, SkillVisibility.PUBLIC, userId, Map.of(), Set.of()));
         }
 
         @Test
@@ -150,7 +151,32 @@ class SkillReviewSubmitServiceTest {
 
             // When/Then
             assertThrows(DomainForbiddenException.class,
-                    () -> service.submitForReview(skillId, versionId, SkillVisibility.PUBLIC, otherUserId, Map.of()));
+                    () -> service.submitForReview(skillId, versionId, SkillVisibility.PUBLIC, otherUserId, Map.of(), Set.of()));
+        }
+
+        @Test
+        @DisplayName("should allow SUPER_ADMIN to submit another owner's version")
+        void shouldAllowSuperAdminToSubmitAnotherOwnersVersion() {
+            Long skillId = 1L;
+            Long versionId = 100L;
+            Skill skill = createSkill(skillId, "owner-1", 10L, SkillVisibility.PRIVATE);
+            SkillVersion version = createVersion(versionId, skillId, SkillVersionStatus.UPLOADED);
+
+            when(skillRepository.findById(skillId)).thenReturn(Optional.of(skill));
+            when(skillVersionRepository.findById(versionId)).thenReturn(Optional.of(version));
+            when(reviewTaskRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+            service.submitForReview(
+                    skillId,
+                    versionId,
+                    SkillVisibility.PUBLIC,
+                    "super-admin",
+                    Map.of(),
+                    Set.of("SUPER_ADMIN"));
+
+            assertEquals(SkillVersionStatus.PENDING_REVIEW, version.getStatus());
+            assertEquals(SkillVisibility.PUBLIC, version.getRequestedVisibility());
+            verify(reviewTaskRepository).save(any(ReviewTask.class));
         }
     }
 
@@ -174,7 +200,7 @@ class SkillReviewSubmitServiceTest {
             when(skillVersionRepository.findById(versionId)).thenReturn(Optional.of(version));
 
             // When
-            service.confirmPublish(skillId, versionId, userId, Map.of());
+            service.confirmPublish(skillId, versionId, userId, Map.of(), Set.of());
 
             // Then
             assertEquals(SkillVersionStatus.PUBLISHED, version.getStatus());
@@ -199,7 +225,7 @@ class SkillReviewSubmitServiceTest {
             when(skillVersionRepository.findById(versionId)).thenReturn(Optional.of(version));
 
             // When
-            service.confirmPublish(skillId, versionId, userId, Map.of());
+            service.confirmPublish(skillId, versionId, userId, Map.of(), Set.of());
 
             // Then
             assertEquals(SkillVersionStatus.PUBLISHED, version.getStatus());
@@ -224,7 +250,7 @@ class SkillReviewSubmitServiceTest {
 
             // When/Then
             assertThrows(DomainBadRequestException.class,
-                    () -> service.confirmPublish(skillId, versionId, userId, Map.of()));
+                    () -> service.confirmPublish(skillId, versionId, userId, Map.of(), Set.of()));
         }
 
         @Test
@@ -243,7 +269,7 @@ class SkillReviewSubmitServiceTest {
 
             // When/Then
             assertThrows(DomainBadRequestException.class,
-                    () -> service.confirmPublish(skillId, versionId, userId, Map.of()));
+                    () -> service.confirmPublish(skillId, versionId, userId, Map.of(), Set.of()));
         }
     }
 

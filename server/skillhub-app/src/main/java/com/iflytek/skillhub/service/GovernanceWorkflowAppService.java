@@ -13,6 +13,7 @@ import com.iflytek.skillhub.dto.SkillLifecycleMutationResponse;
 import com.iflytek.skillhub.dto.SkillVersionRereleaseRequest;
 import java.io.InputStream;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 
 /**
@@ -261,6 +262,7 @@ public class GovernanceWorkflowAppService {
                                                            String targetVisibility,
                                                            String userId,
                                                            Map<Long, NamespaceRole> userNsRoles,
+                                                           Set<String> platformRoles,
                                                            AuditRequestContext auditContext) {
         return skillLifecycleAppService.submitForReview(
                 namespace,
@@ -269,6 +271,7 @@ public class GovernanceWorkflowAppService {
                 targetVisibility,
                 userId,
                 userNsRoles,
+                platformRoles,
                 auditContext);
     }
 
@@ -277,6 +280,7 @@ public class GovernanceWorkflowAppService {
                                                           String version,
                                                           String userId,
                                                           Map<Long, NamespaceRole> userNsRoles,
+                                                          Set<String> platformRoles,
                                                           AuditRequestContext auditContext) {
         return skillLifecycleAppService.confirmPublish(
                 namespace,
@@ -284,6 +288,7 @@ public class GovernanceWorkflowAppService {
                 version,
                 userId,
                 userNsRoles,
+                platformRoles,
                 auditContext);
     }
 }
