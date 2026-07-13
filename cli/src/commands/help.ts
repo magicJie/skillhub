@@ -57,12 +57,12 @@ export const commands = {
   },
   publish: {
     summary: 'Publish a local skill package',
-    usage: 'skillhub publish <path> [--namespace <slug>] [--visibility <public|namespace-only|private>] [--dry-run] [--registry <url>] [--json]',
-    examples: ['skillhub publish ./my-skill', 'skillhub publish ./my-skill --namespace myspace']
+    usage: 'skillhub publish <path> [--namespace <slug>] [--visibility <public|namespace-only|private>] [--dry-run] [--force] [--registry <url>] [--json]',
+    examples: ['skillhub publish ./my-skill', 'skillhub publish ./my-skill --namespace myspace', 'skillhub publish ./my-skill --force']
   },
   sync: {
     summary: 'Sync a local skill package',
-    usage: 'skillhub sync <path> [--namespace <slug>] [--visibility <public|namespace-only|private>] [--dry-run] [--registry <url>] [--json]',
+    usage: 'skillhub sync <path> [--namespace <slug>] [--visibility <public|namespace-only|private>] [--dry-run] [--force] [--registry <url>] [--json]',
     examples: ['skillhub sync ./my-skill', 'skillhub sync ./my-skill --namespace myspace']
   },
   update: {

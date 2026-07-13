@@ -283,6 +283,9 @@ skillhub publish ./my-skill.zip --namespace myspace
 
 # Specify visibility
 skillhub publish ./my-skill --namespace myspace --visibility private
+
+# Replace the same published version (SUPER_ADMIN only)
+skillhub publish ./my-skill --namespace myspace --force
 ```
 
 Visibility options:
@@ -291,6 +294,7 @@ Visibility options:
 - `private` — Visible to yourself only
 
 After successful publication, the skill detail page URL will be displayed.
+`--force` replaces an existing version in place and is rejected unless the authenticated user has the `SUPER_ADMIN` role.
 
 ## ⬆️ Self-Update
 
@@ -338,7 +342,7 @@ Update mechanism:
 | `skillhub list [--agent <profile>] [--dir <path>] [--registry <url>] [--json]` | List installed skills |
 | `skillhub remove <slug> [--agent <profile>] [--all] [--remote] [--hard] [--namespace <slug>] [--registry <url>] [--token <token>] [--json]` | Remove a skill |
 | `skillhub doctor [--json]` | Scan project directory and rebuild local inventory |
-| `skillhub publish <path> [--namespace <slug>] [--visibility <v>] [--registry <url>] [--token <token>] [--json]` | Publish a skill |
+| `skillhub publish <path> [--namespace <slug>] [--visibility <v>] [--dry-run] [--force] [--registry <url>] [--token <token>] [--json]` | Publish a skill |
 | `skillhub update [--check] [--json]` | Check or execute CLI self-update |
 
 ## 🔒 Security Notes

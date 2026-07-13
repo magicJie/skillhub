@@ -32,6 +32,21 @@ async function makeTempDir(...files: Array<[string, string]>) {
 }
 
 describe('publish --dry-run', () => {
+  test('--force is forwarded to validation', async () => {
+    const env = await createTempHome()
+    registry = await startFakeRegistry({ token: 'sk_ok' })
+    await login(env, registry.url)
+
+    const dir = await makeTempDir(['SKILL.md', '# Demo'])
+    const result = await runCli(['publish', dir, '--dry-run', '--force', '--registry', registry.url], {
+      HOME: env.home,
+      USERPROFILE: env.home
+    })
+
+    expect(result.exitCode).toBe(0)
+    expect(registry.received.validate!.force).toBe(true)
+  })
+
   test('calls validate endpoint and reports success', async () => {
     const env = await createTempHome()
     registry = await startFakeRegistry({ token: 'sk_ok' })

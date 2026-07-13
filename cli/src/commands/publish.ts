@@ -15,6 +15,7 @@ export interface PublishCommandOptions {
   token?: string
   json?: boolean
   dryRun?: boolean
+  force?: boolean
 }
 
 export async function publishCommand(path: string, options: PublishCommandOptions): Promise<string> {
@@ -75,7 +76,7 @@ export async function publishCommand(path: string, options: PublishCommandOption
   }
 
   if (options.dryRun) {
-    const result = await client.validatePublish(namespace, archiveBlob, toServerVisibility(visibility), archiveName)
+    const result = await client.validatePublish(namespace, archiveBlob, toServerVisibility(visibility), archiveName, options.force)
 
     if (options.json) {
       if (!result.valid) {
@@ -116,7 +117,7 @@ export async function publishCommand(path: string, options: PublishCommandOption
     return lines.join('\n')
   }
 
-  const result = await client.publish(namespace, archiveBlob, toServerVisibility(visibility), archiveName)
+  const result = await client.publish(namespace, archiveBlob, toServerVisibility(visibility), archiveName, options.force)
 
   const detailUrl = `${registry}/space/${result.namespace}/${encodeURIComponent(result.slug)}`
 

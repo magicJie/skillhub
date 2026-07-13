@@ -283,6 +283,9 @@ skillhub publish ./my-skill.zip --namespace myspace
 
 # 指定可见性
 skillhub publish ./my-skill --namespace myspace --visibility private
+
+# 覆盖同一已发布版本（仅 SUPER_ADMIN）
+skillhub publish ./my-skill --namespace myspace --force
 ```
 
 可见性选项：
@@ -291,6 +294,7 @@ skillhub publish ./my-skill --namespace myspace --visibility private
 - `private` — 仅自己可见
 
 发布成功后会输出技能详情页 URL。
+`--force` 仅能覆盖同一 slug 的同一已发布版本，非 `SUPER_ADMIN` 调用会被拒绝。
 
 ## 自更新
 
@@ -529,6 +533,8 @@ skillhub publish <path> [options]
 选项：
 - `--namespace <slug>` — Namespace
 - `--visibility <v>` — 可见性（`public` | `namespace-only` | `private`）
+- `--dry-run` — 仅校验，不发布
+- `--force` — 覆盖同一已发布版本（仅 `SUPER_ADMIN`）
 - `--registry <url>` — Registry URL
 - `--token <token>` — API token
 - `--json` — JSON 输出

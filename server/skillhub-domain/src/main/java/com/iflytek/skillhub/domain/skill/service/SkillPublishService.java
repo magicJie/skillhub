@@ -148,6 +148,17 @@ public class SkillPublishService {
             String publisherId,
             SkillVisibility visibility,
             Set<String> platformRoles) {
+        return validateOnly(namespaceSlug, entries, publisherId, visibility, platformRoles, false);
+    }
+
+    @Transactional(readOnly = true)
+    public DryRunResult validateOnly(
+            String namespaceSlug,
+            List<PackageEntry> entries,
+            String publisherId,
+            SkillVisibility visibility,
+            Set<String> platformRoles,
+            boolean force) {
 
         List<String> errors = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
@@ -170,6 +181,9 @@ public class SkillPublishService {
 
         // 2. Check membership
         boolean isSuperAdmin = platformRoles.contains("SUPER_ADMIN");
+        if (force && !isSuperAdmin) {
+            errors.add("Force publish requires SUPER_ADMIN role");
+        }
         if (!isSuperAdmin) {
             var member = namespaceMemberRepository.findByNamespaceIdAndUserId(namespace.getId(), publisherId);
             if (member.isEmpty()) {
@@ -229,7 +243,11 @@ public class SkillPublishService {
         if (resolvedSlug != null && errors.isEmpty()) {
             List<Skill> existingSkills = skillRepository.findByNamespaceIdAndSlug(namespace.getId(), resolvedSlug);
             for (Skill existing : existingSkills) {
-                if (existing.getOwnerId().equals(publisherId)) {
+                boolean forceTarget = force && isSuperAdmin && resolvedVersion != null
+                        && skillVersionRepository.findBySkillIdAndVersion(existing.getId(), resolvedVersion)
+                        .filter(version -> version.getStatus() == SkillVersionStatus.PUBLISHED)
+                        .isPresent();
+                if (existing.getOwnerId().equals(publisherId) || forceTarget) {
                     if (existing.getStatus() == SkillStatus.ARCHIVED) {
                         errors.add("Cannot publish to archived skill: " + resolvedSlug);
                     }
@@ -237,7 +255,7 @@ public class SkillPublishService {
                         var existingVersion = explicitVersion
                                 ? skillVersionRepository.findBySkillIdAndVersion(existing.getId(), resolvedVersion)
                                 : findVersionWithSameFingerprint(existing.getId(), entries);
-                        if (existingVersion.isPresent()
+                        if (!force && existingVersion.isPresent()
                                 && (!explicitVersion || existingVersion.get().getStatus() == SkillVersionStatus.PUBLISHED)) {
                             resolvedVersion = existingVersion.get().getVersion();
                             errors.add("Version already published: " + resolvedVersion);
@@ -285,7 +303,20 @@ public class SkillPublishService {
             SkillVisibility visibility,
             java.util.Set<String> platformRoles,
             boolean confirmWarnings) {
-        return publishFromEntriesInternal(namespaceSlug, entries, publisherId, visibility, platformRoles, confirmWarnings, false, false);
+        return publishFromEntries(namespaceSlug, entries, publisherId, visibility, platformRoles, confirmWarnings, false);
+    }
+
+    @Transactional
+    public PublishResult publishFromEntries(
+            String namespaceSlug,
+            List<PackageEntry> entries,
+            String publisherId,
+            SkillVisibility visibility,
+            java.util.Set<String> platformRoles,
+            boolean confirmWarnings,
+            boolean force) {
+        return publishFromEntriesInternal(namespaceSlug, entries, publisherId, visibility, platformRoles,
+                confirmWarnings, false, false, force);
     }
 
     /**
@@ -326,7 +357,8 @@ public class SkillPublishService {
                 Set.of(),
                 confirmWarnings,  // confirmWarnings: honour caller's choice for rerelease
                 false,  // forceAutoPublish=false: respect visibility rules
-                true
+                true,
+                false
         );
     }
 
@@ -338,7 +370,8 @@ public class SkillPublishService {
             Set<String> platformRoles,
             boolean confirmWarnings,
             boolean forceAutoPublish,
-            boolean bypassMembershipCheck) {
+            boolean bypassMembershipCheck,
+            boolean force) {
 
         // 1. Find namespace by slug
         Namespace namespace = namespaceRepository.findBySlug(namespaceSlug)
@@ -346,6 +379,9 @@ public class SkillPublishService {
         assertNamespaceWritable(namespace);
 
         boolean isSuperAdmin = platformRoles.contains("SUPER_ADMIN");
+        if (force && !isSuperAdmin) {
+            throw new DomainForbiddenException("error.skill.publish.force.superAdminRequired");
+        }
 
         // 2. Check publisher is member unless SUPER_ADMIN short-circuits permission checks
         if (!isSuperAdmin && !bypassMembershipCheck) {
@@ -395,11 +431,15 @@ public class SkillPublishService {
 
         // 6. Find or create Skill record (with owner isolation)
         List<Skill> existingSkills = skillRepository.findByNamespaceIdAndSlug(namespace.getId(), skillSlug);
+        Skill forceTargetSkill = force ? findForceTargetSkill(existingSkills, metadata.version()).orElse(null) : null;
 
         // Check if any other owner's skill has published versions
         // Only PUBLISHED status blocks same-name publishing (UPLOADED/PENDING_REVIEW allowed)
         for (Skill existing : existingSkills) {
             if (!existing.getOwnerId().equals(publisherId)) {
+                if (forceTargetSkill != null && existing.getId().equals(forceTargetSkill.getId())) {
+                    continue;
+                }
                 boolean hasPublished = !skillVersionRepository
                         .findBySkillIdAndStatus(existing.getId(), SkillVersionStatus.PUBLISHED)
                         .isEmpty();
@@ -415,18 +455,21 @@ public class SkillPublishService {
         }
 
         // Find or create skill for current user
-        Skill skill = skillRepository.findByNamespaceIdAndSlugAndOwnerId(namespace.getId(), skillSlug, publisherId)
-                .orElseGet(() -> {
-                    Skill newSkill = new Skill(namespace.getId(), skillSlug, publisherId, visibility);
-                    newSkill.setCreatedBy(publisherId);
-                    return skillRepository.save(newSkill);
-                });
+        Skill skill = forceTargetSkill;
+        if (skill == null) {
+            skill = skillRepository.findByNamespaceIdAndSlugAndOwnerId(namespace.getId(), skillSlug, publisherId)
+                    .orElseGet(() -> {
+                        Skill newSkill = new Skill(namespace.getId(), skillSlug, publisherId, visibility);
+                        newSkill.setCreatedBy(publisherId);
+                        return skillRepository.save(newSkill);
+                    });
+        }
 
         if (skill.getStatus() == SkillStatus.ARCHIVED) {
             throw new DomainBadRequestException("error.skill.publish.archived", skillSlug);
         }
 
-        if (!explicitVersion) {
+        if (!explicitVersion && !force) {
             findVersionWithSameFingerprint(skill.getId(), entries)
                     .ifPresent(existing -> {
                         throw new DomainBadRequestException("error.skill.version.exists", existing.getVersion());
@@ -446,16 +489,25 @@ public class SkillPublishService {
 
         // 7. Check version doesn't already exist
         java.util.Optional<SkillVersion> existingVersion = skillVersionRepository.findBySkillIdAndVersion(skill.getId(), metadata.version());
+        SkillVersion version = null;
+        List<String> staleStorageKeys = List.of();
         if (existingVersion.isPresent()) {
             SkillVersion matchedVersion = existingVersion.get();
             if (matchedVersion.getStatus() == SkillVersionStatus.PUBLISHED) {
-                throw new DomainBadRequestException("error.skill.version.exists", metadata.version());
+                if (!force) {
+                    throw new DomainBadRequestException("error.skill.version.exists", metadata.version());
+                }
+                staleStorageKeys = preparePublishedVersionReplacement(matchedVersion, entries);
+                version = matchedVersion;
+            } else {
+                deleteReplaceableVersionArtifacts(skill, matchedVersion, namespaceSlug);
             }
-            deleteReplaceableVersionArtifacts(skill, matchedVersion, namespaceSlug);
         }
 
         // 8. Create SkillVersion
-        SkillVersion version = new SkillVersion(skill.getId(), metadata.version(), publisherId);
+        if (version == null) {
+            version = new SkillVersion(skill.getId(), metadata.version(), publisherId);
+        }
         version.setRequestedVisibility(visibility);
         boolean autoPublish = forceAutoPublish || isSuperAdmin;
         // 非 global 团队命名空间：普通成员发布受平台设置控制，默认免审核直接发布
@@ -539,6 +591,7 @@ public class SkillPublishService {
                 bundleZip.length,
                 "application/zip"
         );
+        deleteStorageAfterCommit(skill, namespaceSlug, staleStorageKeys);
 
         // 11. Update version stats
         version.setFileCount(skillFiles.size());
@@ -612,6 +665,37 @@ public class SkillPublishService {
         securityScanService.softDeleteByVersionId(version.getId());
         skillVersionRepository.delete(version);
         skillVersionRepository.flush();
+    }
+
+    private java.util.Optional<Skill> findForceTargetSkill(List<Skill> existingSkills, String version) {
+        for (Skill existing : existingSkills) {
+            java.util.Optional<SkillVersion> matchingVersion =
+                    skillVersionRepository.findBySkillIdAndVersion(existing.getId(), version);
+            if (matchingVersion.isPresent()
+                    && matchingVersion.get().getStatus() == SkillVersionStatus.PUBLISHED) {
+                return java.util.Optional.of(existing);
+            }
+        }
+        return java.util.Optional.empty();
+    }
+
+    private List<String> preparePublishedVersionReplacement(SkillVersion version, List<PackageEntry> entries) {
+        Set<String> replacementPaths = entries.stream()
+                .map(PackageEntry::path)
+                .collect(java.util.stream.Collectors.toSet());
+        List<String> staleStorageKeys = skillFileRepository.findByVersionId(version.getId()).stream()
+                .filter(file -> !replacementPaths.contains(file.getFilePath()))
+                .map(SkillFile::getStorageKey)
+                .filter(key -> key != null && !key.isBlank())
+                .toList();
+
+        skillFileRepository.deleteByVersionId(version.getId());
+        skillFileRepository.flush();
+        securityScanService.softDeleteByVersionId(version.getId());
+        version.setYankedAt(null);
+        version.setYankedBy(null);
+        version.setYankReason(null);
+        return staleStorageKeys;
     }
 
     private String resolveNamespaceSlug(Long namespaceId) {

@@ -26,7 +26,7 @@ public final class SkillPackagePolicy {
             ".toml", ".xml", ".xsd", ".xsl", ".dtd", ".ini", ".cfg", ".env",
             // Scripts and source code
             ".js", ".cjs", ".mjs", ".ts", ".py", ".sh", ".rb", ".go", ".rs", ".java", ".kt",
-            ".lua", ".sql", ".r", ".bat", ".ps1", ".zsh", ".bash",
+            ".lua", ".sql", ".r", ".bat", ".ps1", ".zsh", ".bash", ".os",
             // Images
             ".png", ".jpg", ".jpeg", ".svg", ".gif", ".webp", ".ico",
             // Office documents

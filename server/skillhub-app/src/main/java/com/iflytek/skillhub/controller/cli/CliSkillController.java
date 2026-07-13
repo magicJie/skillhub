@@ -101,6 +101,7 @@ public class CliSkillController extends BaseApiController {
             @PathVariable String namespace,
             @RequestPart("file") MultipartFile file,
             @RequestPart(value = "visibility", required = false) String visibility,
+            @RequestPart(value = "force", required = false) String force,
             @AuthenticationPrincipal PlatformPrincipal principal) throws IOException {
         List<PackageEntry> entries;
         try {
@@ -115,7 +116,7 @@ public class CliSkillController extends BaseApiController {
             throw new DomainBadRequestException("error.skill.publish.visibility.invalid", visibility);
         }
         var result = cliSkillAppService.validatePublish(
-                namespace, entries, principal.userId(), resolvedVisibility, principal.platformRoles());
+                namespace, entries, principal.userId(), resolvedVisibility, principal.platformRoles(), Boolean.parseBoolean(force));
         return ok("response.success.read", result);
     }
 
@@ -125,6 +126,7 @@ public class CliSkillController extends BaseApiController {
             @PathVariable String namespace,
             @RequestPart("file") MultipartFile file,
             @RequestPart(value = "visibility", required = false) String visibility,
+            @RequestPart(value = "force", required = false) String force,
             @AuthenticationPrincipal PlatformPrincipal principal) throws IOException {
         List<PackageEntry> entries;
         try {
@@ -135,7 +137,7 @@ public class CliSkillController extends BaseApiController {
         var result = cliSkillAppService.publish(
                 namespace, entries, principal.userId(),
                 SkillVisibility.valueOf((visibility != null ? visibility : "PUBLIC").toUpperCase()),
-                principal.platformRoles());
+                principal.platformRoles(), Boolean.parseBoolean(force));
         return ok("response.success.published", result);
     }
 }

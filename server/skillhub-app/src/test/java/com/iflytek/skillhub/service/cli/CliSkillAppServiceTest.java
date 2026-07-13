@@ -115,10 +115,10 @@ class CliSkillAppServiceTest {
         );
         var mockVersion = org.mockito.Mockito.mock(SkillVersion.class);
         given(mockVersion.getVersion()).willReturn("1.0.0");
-        given(skillPublishService.publishFromEntries("global", entries, "user-1", SkillVisibility.PUBLIC, Set.of("USER"), false))
+        given(skillPublishService.publishFromEntries("global", entries, "user-1", SkillVisibility.PUBLIC, Set.of("USER"), false, true))
                 .willReturn(new SkillPublishService.PublishResult(1L, "test-skill", mockVersion));
 
-        CliPublishResponse response = service.publish("global", entries, "user-1", SkillVisibility.PUBLIC, Set.of("USER"));
+        CliPublishResponse response = service.publish("global", entries, "user-1", SkillVisibility.PUBLIC, Set.of("USER"), true);
 
         assertEquals("global", response.namespace());
         assertEquals("test-skill", response.slug());

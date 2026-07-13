@@ -75,6 +75,19 @@ class SkillPackageValidatorTest {
     }
 
     @Test
+    void testOsExtensionIsAllowed() {
+        List<PackageEntry> entries = List.of(
+                skillMdEntry(),
+                new PackageEntry("examples/model.os", "model".getBytes(), 5, "application/octet-stream")
+        );
+
+        ValidationResult result = validator.validate(entries);
+
+        assertTrue(result.passed());
+        assertTrue(result.warnings().stream().noneMatch(warning -> warning.contains("examples/model.os")));
+    }
+
+    @Test
     void testFileTooLarge() {
         // Use a custom validator with 1KB single file limit to test the logic
         SkillPackageValidator smallValidator = new SkillPackageValidator(

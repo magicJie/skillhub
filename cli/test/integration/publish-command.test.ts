@@ -133,6 +133,21 @@ describe('publish command — P0', () => {
     expect(registry.received.publish!.fileName).toBe('my-skill.zip')
   })
 
+  test('--force is forwarded to the registry', async () => {
+    const env = await createTempHome()
+    registry = await startFakeRegistry({ token: 'sk_ok' })
+    await login(env, registry.url)
+
+    const dir = await makeTempDir(['SKILL.md', '# Demo'])
+    const result = await runCli(['publish', dir, '--force', '--registry', registry.url], {
+      HOME: env.home,
+      USERPROFILE: env.home
+    })
+
+    expect(result.exitCode).toBe(0)
+    expect(registry.received.publish!.force).toBe(true)
+  })
+
   describe('visibility mapping', () => {
     test('--visibility public → PUBLIC', async () => {
       const env = await createTempHome()

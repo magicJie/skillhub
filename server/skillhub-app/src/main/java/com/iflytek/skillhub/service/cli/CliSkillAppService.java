@@ -120,9 +120,9 @@ public class CliSkillAppService {
         );
     }
 
-    public CliDryRunResponse validatePublish(String namespace, List<PackageEntry> entries, String publisherId, SkillVisibility visibility, Set<String> platformRoles) {
+    public CliDryRunResponse validatePublish(String namespace, List<PackageEntry> entries, String publisherId, SkillVisibility visibility, Set<String> platformRoles, boolean force) {
         SkillPublishService.DryRunResult result = skillPublishService.validateOnly(
-                namespace, entries, publisherId, visibility, platformRoles);
+                namespace, entries, publisherId, visibility, platformRoles, force);
         return new CliDryRunResponse(
                 result.valid(),
                 result.errors(),
@@ -132,9 +132,9 @@ public class CliSkillAppService {
         );
     }
 
-    public CliPublishResponse publish(String namespace, List<PackageEntry> entries, String publisherId, SkillVisibility visibility, Set<String> platformRoles) {
+    public CliPublishResponse publish(String namespace, List<PackageEntry> entries, String publisherId, SkillVisibility visibility, Set<String> platformRoles, boolean force) {
         SkillPublishService.PublishResult result = skillPublishService.publishFromEntries(
-                namespace, entries, publisherId, visibility, platformRoles, false
+                namespace, entries, publisherId, visibility, platformRoles, false, force
         );
 
         return new CliPublishResponse(

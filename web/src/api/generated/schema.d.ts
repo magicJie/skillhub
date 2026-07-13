@@ -8692,6 +8692,7 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     visibility?: string;
+                    force?: string;
                 };
             };
         };
@@ -8722,6 +8723,7 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     visibility?: string;
+                    force?: string;
                 };
             };
         };

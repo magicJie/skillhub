@@ -92,12 +92,15 @@ export interface CapturedPublish {
   fileName: string
   /** Visibility string from the multipart form field. */
   visibility: string
+  /** Whether the caller requested a SUPER_ADMIN version replacement. */
+  force: boolean
 }
 
 export interface CapturedValidate {
   namespace: string
   fileName: string
   visibility: string
+  force: boolean
 }
 
 /** Last resolve GET: useful for verifying --version is forwarded as ?version=. */
@@ -386,11 +389,12 @@ export async function startFakeRegistry(options: FakeRegistryOptions = {}) {
         return req.formData().then(form => {
           const fileField = form.get('file')
           const visibility = (form.get('visibility') as string | null) ?? 'PUBLIC'
+          const force = form.get('force') === 'true'
           let fileName = 'skill.zip'
           if (fileField instanceof File) {
             fileName = fileField.name || fileName
           }
-          state.validate = { namespace, fileName, visibility }
+          state.validate = { namespace, fileName, visibility, force }
 
           const dryRunData = options.dryRunResponse ?? {
             valid: true,
@@ -415,6 +419,7 @@ export async function startFakeRegistry(options: FakeRegistryOptions = {}) {
         return req.formData().then(form => {
           const fileField = form.get('file')
           const visibility = (form.get('visibility') as string | null) ?? 'PUBLIC'
+          const force = form.get('force') === 'true'
 
           // Capture file name from the File object if available, else fallback.
           let fileName = 'skill.zip'
@@ -423,7 +428,7 @@ export async function startFakeRegistry(options: FakeRegistryOptions = {}) {
           }
 
           // Record for test assertions.
-          state.publish = { namespace, fileName, visibility }
+          state.publish = { namespace, fileName, visibility, force }
 
           return Response.json({
             code: 0,

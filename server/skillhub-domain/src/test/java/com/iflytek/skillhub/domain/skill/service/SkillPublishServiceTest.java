@@ -13,6 +13,7 @@ import com.iflytek.skillhub.domain.review.ReviewTask;
 import com.iflytek.skillhub.domain.review.ReviewTaskRepository;
 import com.iflytek.skillhub.domain.setting.PublishReviewPolicyService;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
+import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.skill.*;
 import com.iflytek.skillhub.domain.skill.metadata.SkillMetadata;
 import com.iflytek.skillhub.domain.skill.metadata.SkillMetadataParser;
@@ -117,6 +118,60 @@ class SkillPublishServiceTest {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.clearSynchronization();
         }
+    }
+
+    @Test
+    void forcePublish_ShouldRequireSuperAdmin() throws Exception {
+        Namespace namespace = new Namespace("global", "Global", "owner");
+        setId(namespace, 1L);
+        when(namespaceRepository.findBySlug("global")).thenReturn(Optional.of(namespace));
+
+        assertThrows(DomainForbiddenException.class, () -> service.publishFromEntries(
+                "global", List.of(), "user-1", SkillVisibility.PUBLIC, Set.of("USER"), false, true));
+    }
+
+    @Test
+    void forcePublish_ShouldReplacePublishedVersionInPlace() throws Exception {
+        String skillMdContent = "---\nname: test-skill\ndescription: Updated\nversion: 1.0.0\n---\nBody";
+        PackageEntry skillMd = new PackageEntry(
+                "SKILL.md", skillMdContent.getBytes(StandardCharsets.UTF_8), skillMdContent.length(), "text/markdown");
+        List<PackageEntry> entries = List.of(skillMd);
+
+        Namespace namespace = new Namespace("global", "Global", "owner");
+        setId(namespace, 1L);
+        Skill skill = new Skill(1L, "test-skill", "original-owner", SkillVisibility.PUBLIC);
+        setId(skill, 10L);
+        SkillVersion published = new SkillVersion(10L, "1.0.0", "original-owner");
+        published.setStatus(SkillVersionStatus.PUBLISHED);
+        setId(published, 20L);
+        skill.setLatestVersionId(20L);
+        SkillFile retainedPath = new SkillFile(
+                20L, "SKILL.md", 10L, "text/markdown", "old", "skills/10/20/SKILL.md");
+        SkillFile stalePath = new SkillFile(
+                20L, "obsolete.txt", 3L, "text/plain", "old", "skills/10/20/obsolete.txt");
+        SkillMetadata metadata = new SkillMetadata("test-skill", "Updated", "1.0.0", "Body", Map.of());
+
+        when(namespaceRepository.findBySlug("global")).thenReturn(Optional.of(namespace));
+        when(skillPackageValidator.validate(entries)).thenReturn(ValidationResult.pass());
+        when(skillMetadataParser.parse(skillMdContent)).thenReturn(metadata);
+        when(prePublishValidator.validate(any())).thenReturn(ValidationResult.pass());
+        when(skillRepository.findByNamespaceIdAndSlug(1L, "test-skill")).thenReturn(List.of(skill));
+        when(skillVersionRepository.findBySkillIdAndVersion(10L, "1.0.0")).thenReturn(Optional.of(published));
+        when(skillFileRepository.findByVersionId(20L)).thenReturn(List.of(retainedPath, stalePath));
+        when(skillVersionRepository.save(any(SkillVersion.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        SkillPublishService.PublishResult result = service.publishFromEntries(
+                "global", entries, "admin", SkillVisibility.PUBLIC, Set.of("SUPER_ADMIN"), false, true);
+
+        assertSame(published, result.version());
+        assertEquals(20L, result.version().getId());
+        assertEquals(SkillVersionStatus.PUBLISHED, result.version().getStatus());
+        assertEquals(20L, skill.getLatestVersionId());
+        verify(skillFileRepository).deleteByVersionId(20L);
+        verify(skillFileRepository).flush();
+        verify(securityScanService).softDeleteByVersionId(20L);
+        verify(skillVersionRepository, never()).delete(any());
+        verify(objectStorageService).deleteObjects(List.of("skills/10/20/obsolete.txt"));
     }
 
     @Test
@@ -1204,7 +1259,7 @@ class SkillPublishServiceTest {
     }
 
     @Test
-    void testPublishFromEntries_ShouldRejectWhenOtherOwnerHasPublishedSkill() throws Exception {
+    void testPublishFromEntries_ShouldRejectWhenOtherOwnerHasPublishedSkillEvenForceForDifferentVersion() throws Exception {
         String namespaceSlug = "test-ns";
         String publisherId = "user-200";
         String skillMdContent = "---\nname: test-skill\ndescription: Test\nversion: 1.0.0\n---\nBody";
@@ -1233,6 +1288,9 @@ class SkillPublishServiceTest {
 
         assertThrows(DomainBadRequestException.class, () -> service.publishFromEntries(
                 namespaceSlug, entries, publisherId, SkillVisibility.PUBLIC, Set.of()
+        ));
+        assertThrows(DomainBadRequestException.class, () -> service.publishFromEntries(
+                namespaceSlug, entries, publisherId, SkillVisibility.PUBLIC, Set.of("SUPER_ADMIN"), false, true
         ));
     }
 

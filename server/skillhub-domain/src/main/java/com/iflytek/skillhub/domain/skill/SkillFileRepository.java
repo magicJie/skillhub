@@ -10,4 +10,5 @@ public interface SkillFileRepository {
     SkillFile save(SkillFile file);
     <S extends SkillFile> List<S> saveAll(Iterable<S> files);
     void deleteByVersionId(Long versionId);
+    void flush();
 }

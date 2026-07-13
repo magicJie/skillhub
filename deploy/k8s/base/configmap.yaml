@@ -18,7 +18,7 @@ data:
 
   # 技能发布配置：单个 skill 包最大文件数
   publish-max-file-count: "1000"
-  publish-allowed-file-extensions: .md,.txt,.json,.yaml,.yml,.html,.css,.csv,.pdf,.toml,.xml,.xsd,.xsl,.dtd,.ini,.cfg,.env,.js,.cjs,.mjs,.ts,.py,.sh,.rb,.go,.rs,.java,.kt,.lua,.sql,.r,.bat,.ps1,.zsh,.bash,.png,.jpg,.jpeg,.svg,.gif,.webp,.ico,.doc,.xls,.ppt,.docx,.xlsx,.pptx,.gitignore,.vue,.gitkeep
+  publish-allowed-file-extensions: .md,.txt,.json,.yaml,.yml,.html,.css,.csv,.pdf,.toml,.xml,.xsd,.xsl,.dtd,.ini,.cfg,.env,.js,.cjs,.mjs,.ts,.py,.sh,.rb,.go,.rs,.java,.kt,.lua,.sql,.r,.bat,.ps1,.zsh,.bash,.os,.png,.jpg,.jpeg,.svg,.gif,.webp,.ico,.doc,.xls,.ppt,.docx,.xlsx,.pptx,.gitignore,.vue,.gitkeep
 
   # SkillHub CLI 包配置：企业二开时覆盖为公司定制包名
   skillhub-cli-package-name: "@bestmes/skillhub"

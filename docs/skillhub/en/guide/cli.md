@@ -283,6 +283,9 @@ skillhub publish ./my-skill.zip --namespace myspace
 
 # Specify visibility
 skillhub publish ./my-skill --namespace myspace --visibility private
+
+# Replace the same published version (SUPER_ADMIN only)
+skillhub publish ./my-skill --namespace myspace --force
 ```
 
 Visibility options:
@@ -291,6 +294,7 @@ Visibility options:
 - `private` — Visible to yourself only
 
 After successful publication, the skill detail page URL will be displayed.
+`--force` only replaces the same published version of the same slug and is rejected for users without `SUPER_ADMIN`.
 
 ## Self-Update
 
@@ -529,6 +533,8 @@ skillhub publish <path> [options]
 Options:
 - `--namespace <slug>` — Namespace
 - `--visibility <v>` — Visibility (`public` | `namespace-only` | `private`)
+- `--dry-run` — Validate without publishing
+- `--force` — Replace the same published version (`SUPER_ADMIN` only)
 - `--registry <url>` — Registry URL
 - `--token <token>` — API token
 - `--json` — JSON output
