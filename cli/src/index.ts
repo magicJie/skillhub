@@ -197,7 +197,10 @@ cli
 
 cli
   .command('config <action> <key> <value>', 'Manage CLI configuration')
+  .usage('config set registry <url> [--json]')
   .option('--json', 'Output JSON')
+  .example('  $ skillhub config set registry https://skillhub.example.com')
+  .example('  $ skillhub config set registry https://skillhub.example.com --json')
   .action((action: string, key: string, value: string, options: { json?: boolean }) => {
     return runCommand(() => configSetCommand(action, key, value, options), Boolean(options.json))
   })

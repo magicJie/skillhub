@@ -4,6 +4,17 @@ import { createTempHome } from '../helpers/temp-env'
 import { runCli } from '../helpers/run-cli'
 
 describe('config command', () => {
+  test.each(['-h', '--help'])('shows the supported syntax and examples with %s', async helpFlag => {
+    const result = await runCli(['config', helpFlag])
+
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('Usage:')
+    expect(result.stdout).toContain('skillhub config set registry <url> [--json]')
+    expect(result.stdout).toContain('Examples:')
+    expect(result.stdout).toContain('skillhub config set registry https://skillhub.example.com')
+    expect(result.stdout).not.toContain('<action> <key> <value>')
+  })
+
   test('sets the default registry used by later commands', async () => {
     const env = await createTempHome()
     const processEnv = { HOME: env.home, USERPROFILE: env.home }
