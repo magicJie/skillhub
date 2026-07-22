@@ -1,4 +1,7 @@
 import { describe, expect, test } from 'bun:test'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { runCli } from '../helpers/run-cli'
 
 describe('update command', () => {
@@ -27,5 +30,55 @@ describe('update command', () => {
     }
     // If failed, that's also acceptable in test environment
     expect(true).toBe(true)
+  }, 30_000)
+
+  test('update --check uses scoped registry and authentication from .npmrc', async () => {
+    let requestedPath = ''
+    let authorization = ''
+    const registry = Bun.serve({
+      port: 0,
+      fetch(request) {
+        const url = new URL(request.url)
+        requestedPath = url.pathname
+        authorization = request.headers.get('authorization') ?? ''
+        return Response.json({
+          name: '@bestmes/skillhub',
+          'dist-tags': { latest: '99.0.0' },
+          versions: {
+            '99.0.0': { name: '@bestmes/skillhub', version: '99.0.0' }
+          }
+        })
+      }
+    })
+    const testRoot = await mkdtemp(join(tmpdir(), 'skillhub-update-npmrc-'))
+    const npmCache = join(testRoot, 'npm-cache')
+    const npmrc = join(testRoot, '.npmrc')
+    await mkdir(npmCache)
+    await writeFile(
+      npmrc,
+      [
+        `@bestmes:registry=${registry.url}`,
+        `//${registry.url.host}/:_authToken=test-token`,
+        ''
+      ].join('\n'),
+      'utf-8'
+    )
+
+    try {
+      const result = await runCli(['update', '--check'], {
+        npm_config_userconfig: npmrc,
+        npm_config_cache: npmCache
+      })
+
+      expect(result.exitCode).toBe(0)
+      expect(result.stdout).toContain('Update available')
+      expect(result.stdout).toContain('99.0.0')
+      expect(requestedPath.toLowerCase()).toContain('@bestmes')
+      expect(authorization).toBe('Bearer test-token')
+      expect(result.stdout).not.toContain('test-token')
+      expect(result.stderr).not.toContain('test-token')
+    } finally {
+      registry.stop(true)
+    }
   }, 30_000)
 })
