@@ -44,6 +44,9 @@ The active registry is resolved in the following priority order:
 4. Default value `https://skill.xfyun.cn`
 
 ```bash
+# Persist a registry for future commands
+skillhub config set registry https://skillhub.example.com
+
 # Temporarily use another registry
 skillhub search pdf --registry https://skillhub.example.com
 

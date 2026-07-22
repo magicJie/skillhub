@@ -44,6 +44,9 @@ skillhub publish ./my-skill --namespace myspace
 4. 默认值 `https://skill.xfyun.cn`
 
 ```bash
+# 持久化默认 registry，供后续命令使用
+skillhub config set registry https://skillhub.example.com
+
 # 临时使用其他 registry
 skillhub search pdf --registry https://skillhub.example.com
 
