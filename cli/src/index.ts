@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { cac } from 'cac'
+import { configSetCommand } from './commands/config'
 import { doctorCommand } from './commands/doctor'
 import { commands, formatCommandList, helpCommand } from './commands/help'
 import { installCommand, type InstallCommandOptions } from './commands/install'
@@ -192,6 +193,13 @@ cli
   .option('--json', 'Output JSON')
   .action((options: { check?: boolean; json?: boolean }) => {
     return runCommand(() => updateCommand(options), Boolean(options.json))
+  })
+
+cli
+  .command('config <action> <key> <value>', 'Manage CLI configuration')
+  .option('--json', 'Output JSON')
+  .action((action: string, key: string, value: string, options: { json?: boolean }) => {
+    return runCommand(() => configSetCommand(action, key, value, options), Boolean(options.json))
   })
 
 cli

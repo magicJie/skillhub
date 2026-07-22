@@ -11,6 +11,14 @@ export const commands = {
     usage: 'skillhub version [--json]',
     examples: ['skillhub version', 'skillhub version --json']
   },
+  config: {
+    summary: 'Manage CLI configuration',
+    usage: 'skillhub config set registry <url> [--json]',
+    examples: [
+      'skillhub config set registry https://skillhub.example.com',
+      'skillhub config set registry https://skillhub.example.com --json'
+    ]
+  },
   login: {
     summary: 'Save registry and token',
     usage: 'skillhub login [--token <token>] [--registry <url>] [--json]',
