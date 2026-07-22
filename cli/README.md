@@ -310,8 +310,10 @@ skillhub update
 ```
 
 Update mechanism:
-- Installed via npm globally: Auto-executes `npm install -g @astron-team/skillhub@latest`
-- Installed via Bun globally: Auto-executes `bun add -g @astron-team/skillhub@latest`
+- Version lookup uses npm's native configuration, including scoped registries, authentication,
+  proxies, and certificates from `.npmrc`.
+- Installed via npm globally: Auto-executes `npm install -g @bestmes/skillhub@latest`
+- Installed via Bun globally: Auto-executes `bun add -g @bestmes/skillhub@latest`
 - Run via npx: Prompts manual update command
 - Unknown installation method: Prompts manual update
 
@@ -321,6 +323,7 @@ Update mechanism:
 |----------|-------------|----------|
 | `SKILLHUB_REGISTRY` | Default registry URL | Lower than `--registry` parameter |
 | `SKILLHUB_TOKEN` | API token | Lower than `--token` parameter, higher than stored token |
+| `SKILLHUB_NPM_REGISTRY` | Explicit npm registry override for CLI self-update | Higher than `.npmrc` |
 
 ## 📂 Local File Structure
 

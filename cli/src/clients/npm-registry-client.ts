@@ -1,7 +1,21 @@
+import { spawn } from 'node:child_process'
 import { EXIT, CLI_PACKAGE_NAME } from '../shared/constants'
 import { CliError } from '../shared/errors'
 
 const DEFAULT_NPM_REGISTRY = 'https://registry.npmjs.org'
+
+export interface NpmViewRunResult {
+  success: boolean
+  stdout: string
+  stderr: string
+  unavailable?: boolean
+  timedOut?: boolean
+}
+
+export type NpmViewRunner = (
+  command: readonly string[],
+  timeoutMs: number
+) => Promise<NpmViewRunResult>
 
 function readEnv(env: NodeJS.ProcessEnv, name: string): string | undefined {
   const exactValue = env[name]?.trim()
@@ -38,14 +52,111 @@ function buildLatestUrl(registry: string, packageName: string): string {
   }
 }
 
+function sanitizeNpmOutput(output: string): string {
+  return output
+    .replace(/(https?:\/\/)[^\s/:@]+:[^\s/@]+@/gi, '$1***:***@')
+    .replace(/((?:_authToken|_password|token)\s*[=:]\s*)\S+/gi, '$1***')
+    .replace(/(authorization\s*:\s*(?:bearer|basic)\s+)\S+/gi, '$1***')
+    .trim()
+}
+
+function parseNpmVersion(output: string): string {
+  try {
+    const parsed: unknown = JSON.parse(output)
+    if (typeof parsed === 'string' && parsed.trim()) {
+      return parsed.trim()
+    }
+  } catch {
+    // Report one consistent error for malformed and unexpected npm output.
+  }
+  throw new CliError('npm registry response missing version', EXIT.network, {
+    next: 'check npm registry configuration and retry'
+  })
+}
+
+async function runNpmView(command: readonly string[], timeoutMs: number): Promise<NpmViewRunResult> {
+  const [program, ...args] = command
+  if (!program) {
+    return { success: false, stdout: '', stderr: 'empty npm command', unavailable: true }
+  }
+
+  return await new Promise<NpmViewRunResult>((resolve) => {
+    const proc = spawn(program, args, {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      ...(process.platform === 'win32' && { shell: true })
+    })
+    const stdout: Buffer[] = []
+    const stderr: Buffer[] = []
+    let settled = false
+
+    const finish = (result: NpmViewRunResult) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolve(result)
+    }
+
+    proc.stdout.on('data', (chunk: Buffer) => stdout.push(Buffer.from(chunk)))
+    proc.stderr.on('data', (chunk: Buffer) => stderr.push(Buffer.from(chunk)))
+    proc.on('error', (error: NodeJS.ErrnoException) => finish({
+      success: false,
+      stdout: Buffer.concat(stdout).toString('utf-8'),
+      stderr: error.message,
+      unavailable: error.code === 'ENOENT'
+    }))
+    proc.on('close', (code: number | null) => finish({
+      success: code === 0,
+      stdout: Buffer.concat(stdout).toString('utf-8'),
+      stderr: Buffer.concat(stderr).toString('utf-8')
+    }))
+
+    const timer = setTimeout(() => {
+      proc.kill()
+      finish({
+        success: false,
+        stdout: Buffer.concat(stdout).toString('utf-8'),
+        stderr: 'npm view timed out',
+        timedOut: true
+      })
+    }, timeoutMs)
+  })
+}
+
 export class NpmRegistryClient {
   constructor(
     private readonly fetchImpl: typeof fetch = fetch,
     private readonly timeoutMs = 10_000,
-    private readonly env: NodeJS.ProcessEnv = process.env
+    private readonly env: NodeJS.ProcessEnv = process.env,
+    private readonly npmViewRunner: NpmViewRunner = runNpmView
   ) {}
 
   async latestVersion(packageName = CLI_PACKAGE_NAME): Promise<string> {
+    const command = ['npm', 'view', `${packageName}@latest`, 'version', '--json']
+    const registryOverride = readEnv(this.env, 'SKILLHUB_NPM_REGISTRY')
+    if (registryOverride) {
+      command.push('--registry', registryOverride)
+    }
+
+    const result = await this.npmViewRunner(command, this.timeoutMs)
+    if (result.success) {
+      return parseNpmVersion(result.stdout)
+    }
+    if (!result.unavailable) {
+      const cause = sanitizeNpmOutput(result.stderr) || 'npm view failed'
+      throw new CliError(
+        result.timedOut ? 'npm registry lookup timed out' : 'npm registry lookup failed',
+        EXIT.network,
+        {
+          cause,
+          next: 'check .npmrc registry, authentication, proxy configuration, and retry'
+        }
+      )
+    }
+
+    return await this.latestVersionViaHttp(packageName)
+  }
+
+  private async latestVersionViaHttp(packageName: string): Promise<string> {
     const registry = resolveRegistry(this.env)
     const url = buildLatestUrl(registry, packageName)
     const controller = new AbortController()
