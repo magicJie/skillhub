@@ -79,6 +79,18 @@ export async function installCommand(
   options: InstallCommandOptions,
   deps: InstallCommandDeps = {}
 ): Promise<string> {
+  const parsed = parseSkillName(skillNameArg)
+  const namespace = options.namespace ?? parsed.namespace
+  const slug = parsed.slug
+
+  if (namespace.includes('/')) {
+    throw new CliError(
+      `invalid namespace "${namespace}": slashes are not supported`,
+      EXIT.usage,
+      { next: 'pass a namespace slug such as `global`' }
+    )
+  }
+
   const isTTYFn = deps.isTTY ?? (() => computeStrictIsTTY({
     stdinIsTTY: process.stdin.isTTY === true,
     stdoutIsTTY: process.stdout.isTTY === true,
@@ -93,10 +105,6 @@ export async function installCommand(
   const credentialsStore = new CredentialsStore()
   const registry = resolveRegistry(options, process.env, await configStore.read())
   const token = resolveToken(options, process.env, await credentialsStore.getToken(registry))
-
-  const parsed = parseSkillName(skillNameArg)
-  const namespace = options.namespace ?? parsed.namespace
-  const slug = parsed.slug
 
   const resolveTargets = deps.resolveInstallTargets ?? resolveInstallTargets
   const targets = await resolveTargets({

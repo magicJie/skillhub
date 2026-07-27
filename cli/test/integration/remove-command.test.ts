@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { access, mkdir, writeFile } from 'node:fs/promises'
 import { createTempHome } from '../helpers/temp-env'
 import { startFakeRegistry } from '../helpers/fake-registry'
 import { runCli } from '../helpers/run-cli'
@@ -167,6 +167,51 @@ describe('remove command — local remove (P1)', () => {
     const parsed = JSON.parse(result.stdout)
     expect(parsed).toMatchObject({ ok: true, scope: 'local' })
     expect(Array.isArray(parsed.removed)).toBe(true)
+  })
+
+  test('namespace/slug removes only the matching namespace', async () => {
+    const env = await createTempHome()
+    registry = await startFakeRegistry({ token: 'sk_ok' })
+
+    const globalRoot = `${env.home}/agents/global`
+    const teamRoot = `${env.home}/agents/team`
+    const globalDir = `${globalRoot}/skills/demo`
+    const teamDir = `${teamRoot}/skills/demo`
+    await createInstallDir(globalDir)
+    await createInstallDir(teamDir)
+    await seedInventory(env.home, [
+      makeItem({
+        registry: registry.url,
+        namespace: 'global',
+        slug: 'demo',
+        agent: 'codex',
+        rootDir: globalRoot,
+        installDir: globalDir
+      }),
+      makeItem({
+        registry: registry.url,
+        namespace: 'team',
+        slug: 'demo',
+        agent: 'claude-code',
+        rootDir: teamRoot,
+        installDir: teamDir
+      })
+    ])
+
+    const result = await runCli(
+      ['remove', 'team/demo', '--registry', registry.url, '--json'],
+      { HOME: env.home, USERPROFILE: env.home }
+    )
+
+    expect(result.exitCode).toBe(0)
+    expect(JSON.parse(result.stdout).removed).toMatchObject([{ namespace: 'team' }])
+    await access(globalDir)
+    await expect(access(teamDir)).rejects.toThrow()
+
+    const inventory = JSON.parse(await Bun.file(`${env.home}/.skillhub/inventory.json`).text()) as {
+      items: Array<{ namespace: string; slug: string }>
+    }
+    expect(inventory.items).toMatchObject([{ namespace: 'global', slug: 'demo' }])
   })
 
   test('--json shape for --remote --hard', async () => {

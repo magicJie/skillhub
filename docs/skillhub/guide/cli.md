@@ -137,6 +137,10 @@ skillhub install pdf-parser --scope project --agent codex
 # 指定 namespace（默认 global）
 skillhub install pdf-parser --namespace myspace
 
+# 也可以直接在技能标识中指定 namespace
+skillhub install myspace--pdf-parser
+skillhub install myspace/pdf-parser
+
 # 指定版本
 skillhub install pdf-parser --version 1.2.0
 

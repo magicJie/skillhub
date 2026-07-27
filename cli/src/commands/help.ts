@@ -44,6 +44,9 @@ export const commands = {
     usage: 'skillhub install <slug> [--scope <user|project>] [--namespace <slug>] [--version <v>] [--agent <profile>] [--dir <path>] [--force] [--json]',
     examples: [
       'skillhub install pdf-parser',
+      'skillhub install pdf-parser --namespace global',
+      'skillhub install global--pdf-parser',
+      'skillhub install global/pdf-parser',
       'skillhub install pdf-parser --scope user',
       'skillhub install pdf-parser --scope project --agent codex'
     ]

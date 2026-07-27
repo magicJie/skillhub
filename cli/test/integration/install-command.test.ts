@@ -140,6 +140,44 @@ describe('install command — P0', () => {
   })
 })
 
+describe('install command — skill identifier forms', () => {
+  test('accepts all four global forms while reading SKILLHUB_TOKEN', async () => {
+    const env = await createTempHome()
+    registry = await startFakeRegistry({
+      token: 'sk_env',
+      skills: [{ namespace: 'global', slug: 'doc-site', version: '1.1.0', zipBytes: makeSkillZip() }]
+    })
+
+    const cases = [
+      { args: ['doc-site'], directory: 'default-global' },
+      { args: ['doc-site', '--namespace', 'global'], directory: 'explicit-global' },
+      { args: ['global--doc-site'], directory: 'canonical-global' },
+      { args: ['global/doc-site'], directory: 'slash-global' }
+    ]
+
+    for (const testCase of cases) {
+      const installDir = join(env.cwd, testCase.directory)
+      await mkdir(installDir, { recursive: true })
+      const result = await runCli(
+        ['install', ...testCase.args, '--dir', installDir, '--registry', registry.url],
+        { HOME: env.home, USERPROFILE: env.home, SKILLHUB_TOKEN: 'sk_env' }
+      )
+
+      expect(result.exitCode).toBe(0)
+      const metadata = JSON.parse(
+        await readFile(join(installDir, 'doc-site', '.skillhub', 'metadata.json'), 'utf-8')
+      )
+      expect(metadata).toMatchObject({ namespace: 'global', slug: 'doc-site', version: '1.1.0' })
+    }
+
+    expect(registry.received.resolve).toMatchObject({
+      namespace: 'global',
+      slug: 'doc-site',
+      token: 'Bearer sk_env'
+    })
+  })
+})
+
 // ---------------------------------------------------------------------------
 // P1 — --version forwarding
 // ---------------------------------------------------------------------------

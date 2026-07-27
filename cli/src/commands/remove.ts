@@ -62,8 +62,10 @@ export async function removeCommand(skillNameArg: string, options: RemoveCommand
   }
 
   // Local remove
+  // Preserve the existing bare-slug behavior while making slash-qualified identifiers precise.
+  const localNamespace = skillNameArg.includes('/') ? namespace : undefined
   const result = await removeLocalSkill({
-    registry, slug,
+    registry, namespace: localNamespace, slug,
     agents: options.agent,
     all: options.all
   })

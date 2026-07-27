@@ -54,6 +54,21 @@ describe('parseSkillName', () => {
     })
   })
 
+  describe('with namespace/slug format', () => {
+    test('should parse namespace and slug separated by a slash', () => {
+      expect(parseSkillName('global/doc-site')).toEqual({
+        namespace: 'global',
+        slug: 'doc-site'
+      })
+    })
+
+    test('should reject malformed slash-separated identifiers', () => {
+      expect(() => parseSkillName('global/team/doc-site')).toThrow(
+        'expected <namespace>/<slug>'
+      )
+    })
+  })
+
   describe('edge cases', () => {
     test('should handle separator at start', () => {
       const result = parseSkillName('--api-gateway')

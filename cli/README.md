@@ -137,6 +137,10 @@ skillhub install pdf-parser --scope project --agent codex
 # Specify namespace (default: global)
 skillhub install pdf-parser --namespace myspace
 
+# Or put the namespace directly in the skill identifier
+skillhub install myspace--pdf-parser
+skillhub install myspace/pdf-parser
+
 # Specify version
 skillhub install pdf-parser --version 1.2.0
 

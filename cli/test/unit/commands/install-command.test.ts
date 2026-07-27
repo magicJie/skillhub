@@ -159,6 +159,42 @@ describe('installCommand dependency injection', () => {
     expect(calls.resolverCalls[0]!.interactive).toBe(true)
   })
 
+  test('uses the parsed namespace when --namespace is omitted', async () => {
+    let installInput: Parameters<NonNullable<InstallCommandDeps['installSkill']>>[0] | undefined
+    const deps: InstallCommandDeps = {
+      isTTY: () => false,
+      resolveInstallTargets: async () => [
+        { agent: 'generic', rootDir: '/tmp/.agents/skills', scope: 'project', source: 'fallback' }
+      ] as AgentCandidate[],
+      installSkill: async (input) => {
+        installInput = input
+        return { installed: [{ agent: 'generic', dir: '/tmp/.agents/skills/doc-site' }] }
+      }
+    }
+
+    await installCommand('team--doc-site', { registry: 'http://localhost', token: 'sk' }, deps)
+
+    expect(installInput).toMatchObject({ namespace: 'team', slug: 'doc-site' })
+  })
+
+  test('uses the slash-separated namespace when --namespace is omitted', async () => {
+    let installInput: Parameters<NonNullable<InstallCommandDeps['installSkill']>>[0] | undefined
+    const deps: InstallCommandDeps = {
+      isTTY: () => false,
+      resolveInstallTargets: async () => [
+        { agent: 'generic', rootDir: '/tmp/.agents/skills', scope: 'project', source: 'fallback' }
+      ] as AgentCandidate[],
+      installSkill: async (input) => {
+        installInput = input
+        return { installed: [{ agent: 'generic', dir: '/tmp/.agents/skills/doc-site' }] }
+      }
+    }
+
+    await installCommand('team/doc-site', { registry: 'http://localhost', token: 'sk' }, deps)
+
+    expect(installInput).toMatchObject({ namespace: 'team', slug: 'doc-site' })
+  })
+
   test('does not call promptScope when --agent is provided', async () => {
     let promptCalls = 0
     let resolverScope: 'user' | 'project' | undefined = 'user'
