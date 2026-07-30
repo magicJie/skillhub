@@ -27,7 +27,6 @@ import com.iflytek.skillhub.domain.skill.validation.ValidationResult;
 import com.iflytek.skillhub.storage.ObjectStorageService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.yaml.snakeyaml.Yaml;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,7 +46,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HexFormat;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -821,7 +819,9 @@ public class SkillPublishService {
         for (SkillFile file : files) {
             byte[] content = readAllBytes(objectStorageService.getObject(file.getStorageKey()));
             if ("SKILL.md".equals(file.getFilePath())) {
-                content = rewriteSkillMdVersion(content, targetVersion);
+                String skillMdContent = new String(content, StandardCharsets.UTF_8);
+                content = skillMetadataParser.rewriteVersion(skillMdContent, targetVersion)
+                        .getBytes(StandardCharsets.UTF_8);
             }
             entries.add(new PackageEntry(
                     file.getFilePath(),
@@ -839,18 +839,6 @@ public class SkillPublishService {
         } catch (IOException e) {
             throw new IllegalStateException("Failed to read stored skill file", e);
         }
-    }
-
-    private byte[] rewriteSkillMdVersion(byte[] content, String targetVersion) {
-        String skillMdContent = new String(content);
-        SkillMetadata metadata = skillMetadataParser.parse(skillMdContent);
-        Map<String, Object> frontmatter = new LinkedHashMap<>(metadata.frontmatter());
-        frontmatter.put("version", targetVersion);
-        String rewritten = "---\n"
-                + new Yaml().dump(frontmatter).trim()
-                + "\n---\n"
-                + metadata.body();
-        return rewritten.getBytes();
     }
 
     private List<Map<String, Object>> buildManifest(List<PackageEntry> entries) {

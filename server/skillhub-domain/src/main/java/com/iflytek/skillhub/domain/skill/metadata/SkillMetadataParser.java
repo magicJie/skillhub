@@ -49,9 +49,46 @@ public class SkillMetadataParser {
 
         String name = extractRequiredField(frontmatter, "name");
         String description = extractRequiredField(frontmatter, "description");
-        String version = extractOptionalField(frontmatter, "version");
+        String version = resolveVersion(frontmatter);
 
         return new SkillMetadata(name, description, version, body, frontmatter);
+    }
+
+    /**
+     * Rewrites the version fields while preserving the package's existing metadata style.
+     *
+     * <p>The Agent Skills standard stores the version at {@code metadata.version}, while older
+     * SkillHub packages may use a top-level {@code version}. Existing fields are updated in place;
+     * when neither form exists, the standard {@code metadata.version} form is added.
+     */
+    public String rewriteVersion(String content, String targetVersion) {
+        SkillMetadata skillMetadata = parse(content);
+        Map<String, Object> frontmatter = new LinkedHashMap<>(skillMetadata.frontmatter());
+
+        boolean hasLegacyVersion = frontmatter.containsKey("version");
+        Object metadataValue = frontmatter.get("metadata");
+
+        if (metadataValue instanceof Map<?, ?> metadataMap) {
+            Map<Object, Object> updatedMetadata = new LinkedHashMap<>(metadataMap);
+            boolean hasStandardVersion = updatedMetadata.containsKey("version");
+            if (hasStandardVersion || !hasLegacyVersion) {
+                updatedMetadata.put("version", targetVersion);
+                frontmatter.put("metadata", updatedMetadata);
+            }
+        } else if (!hasLegacyVersion && metadataValue == null) {
+            Map<String, Object> metadata = new LinkedHashMap<>();
+            metadata.put("version", targetVersion);
+            frontmatter.put("metadata", metadata);
+        }
+
+        if (hasLegacyVersion || (metadataValue != null && !(metadataValue instanceof Map<?, ?>))) {
+            frontmatter.put("version", targetVersion);
+        }
+
+        return "---\n"
+                + new Yaml().dump(frontmatter).trim()
+                + "\n---\n"
+                + skillMetadata.body();
     }
 
     private Map<String, Object> parseFrontmatter(String yamlContent) {
@@ -120,6 +157,23 @@ public class SkillMetadataParser {
 
     private String extractOptionalField(Map<String, Object> frontmatter, String fieldName) {
         Object value = frontmatter.get(fieldName);
+        return value == null ? null : value.toString();
+    }
+
+    private String resolveVersion(Map<String, Object> frontmatter) {
+        Object metadataValue = frontmatter.get("metadata");
+        if (metadataValue instanceof Map<?, ?> metadata) {
+            String standardVersion = stringValue(metadata.get("version"));
+            if (standardVersion != null && !standardVersion.isBlank()) {
+                return standardVersion;
+            }
+        }
+
+        String legacyVersion = extractOptionalField(frontmatter, "version");
+        return legacyVersion == null || legacyVersion.isBlank() ? null : legacyVersion;
+    }
+
+    private String stringValue(Object value) {
         return value == null ? null : value.toString();
     }
 }

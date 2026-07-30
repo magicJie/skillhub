@@ -32,6 +32,8 @@ skillhub 的目标是客户端可互操作：skillhub CLI 安装的技能可以�
 ---
 name: my-skill              # 必需，kebab-case
 description: When to use    # 必需，1-2 句话
+metadata:
+  version: "1.0.0"          # 可选，Agent Skills 标准版本字段
 ---
 
 # Markdown 正文（技能指令内容）
@@ -41,6 +43,10 @@ description: When to use    # 必需，1-2 句话
 - `name` 和 `description` 为必需字段，缺失则校验失败
 - `name` 映射为 `skill.slug`（首次发布时），后续版本不可变更
 - `description` 映射为 `skill.summary`
+- 版本优先读取 Agent Skills 标准字段 `metadata.version`，并兼容旧的顶层 `version`
+- 两种版本字段同时存在时以非空的 `metadata.version` 为准；标准字段为空时回退顶层 `version`
+- 两种版本字段都缺失时由平台自动生成版本号
+- 平台重新发布版本时保留原字段风格；若两种字段都有则同步更新，若都没有则新增 `metadata.version`
 - frontmatter 完整解析结果存入 `skill_version.parsed_metadata_json`
 
 平台扩展字段（可选，`x-astron-` 前缀）：

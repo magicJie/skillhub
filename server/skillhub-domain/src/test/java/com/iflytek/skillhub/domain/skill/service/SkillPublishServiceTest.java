@@ -106,6 +106,10 @@ class SkillPublishServiceTest {
                 eventPublisher,
                 CLOCK
         );
+        lenient().when(skillMetadataParser.rewriteVersion(anyString(), anyString()))
+                .thenAnswer(invocation -> new SkillMetadataParser().rewriteVersion(
+                        invocation.getArgument(0),
+                        invocation.getArgument(1)));
         lenient().when(securityScanService.isEnabled()).thenReturn(false);
         lenient().when(publishReviewPolicyService.isMemberPublishReviewRequired()).thenReturn(true);
         lenient().when(skillVersionRepository.findBySkillIdAndStatus(anyLong(), eq(SkillVersionStatus.PENDING_REVIEW)))
@@ -1009,7 +1013,17 @@ class SkillPublishServiceTest {
                 ---
                 name: Demo Skill
                 description: Original summary
-                version: 1.2.3
+                metadata:
+                  version: 1.2.3
+                ---
+                Hello world
+                """;
+        String rewrittenSkillMd = """
+                ---
+                name: Demo Skill
+                description: Original summary
+                metadata:
+                  version: 1.2.4
                 ---
                 Hello world
                 """;
@@ -1023,7 +1037,10 @@ class SkillPublishServiceTest {
                 "Original summary",
                 "1.2.4",
                 "Hello world",
-                Map.of("name", "Demo Skill", "description", "Original summary", "version", "1.2.4"));
+                Map.of(
+                        "name", "Demo Skill",
+                        "description", "Original summary",
+                        "metadata", Map.of("version", "1.2.4")));
 
         when(skillRepository.findById(skill.getId())).thenReturn(Optional.of(skill));
         when(namespaceRepository.findById(skill.getNamespaceId())).thenReturn(Optional.of(namespace));
@@ -1034,6 +1051,7 @@ class SkillPublishServiceTest {
         when(objectStorageService.getObject(skillMdFile.getStorageKey())).thenReturn(new java.io.ByteArrayInputStream(sourceSkillMd.getBytes(StandardCharsets.UTF_8)));
         when(objectStorageService.getObject(readmeFile.getStorageKey())).thenReturn(new java.io.ByteArrayInputStream(readmeBytes));
         when(skillPackageValidator.validate(anyList())).thenReturn(ValidationResult.pass());
+        when(skillMetadataParser.rewriteVersion(sourceSkillMd, "1.2.4")).thenReturn(rewrittenSkillMd);
         when(skillMetadataParser.parse(anyString())).thenReturn(rereleaseMetadata);
         when(prePublishValidator.validate(any())).thenReturn(ValidationResult.pass());
         when(skillVersionRepository.save(any(SkillVersion.class))).thenAnswer(invocation -> {
@@ -1064,7 +1082,8 @@ class SkillPublishServiceTest {
                 entries.size() == 2
                         && entries.stream().anyMatch(entry ->
                         entry.path().equals("SKILL.md")
-                                && new String(entry.content(), StandardCharsets.UTF_8).contains("version: 1.2.4"))));
+                                && new String(entry.content(), StandardCharsets.UTF_8).equals(rewrittenSkillMd))));
+        verify(skillMetadataParser).rewriteVersion(sourceSkillMd, "1.2.4");
         verify(prePublishValidator).validate(any());
     }
 
